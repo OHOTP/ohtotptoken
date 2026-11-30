@@ -264,15 +264,18 @@ export class WearEngineClient {
         hilog.warn(DOMAIN, TAG, 'ACCESS_BLUETOOTH RESTRICTED, bluetooth switch may be off');
         return BluetoothPermissionResult.RESTRICTED;
       }
+      // 审核要求(7.19): **本次真的弹了窗且被拒绝** 时到此为止，只在页面提示；
+      // 若本次没有弹窗(dialogShown=false，说明此前已拒绝过)，用户这次点击属于主动重试，
+      // 继续走下面的「设置」引导，否则用户会永远卡在无权限且无法恢复的状态。
+      const dialogShown: boolean = data.dialogShownResults !== undefined &&
+        data.dialogShownResults.length > 0 && data.dialogShownResults[0];
+      if (dialogShown && !openSettingsOnDeny) {
+        hilog.info(DOMAIN, TAG, 'ACCESS_BLUETOOTH denied in dialog, stop this request');
+        return BluetoothPermissionResult.DENIED;
+      }
     } catch (err) {
       const e = err as BusinessError;
       hilog.error(e.code, TAG, `requestPermissionsFromUser failed: ${e.message}`);
-    }
-    // 审核要求(7.19): 首次明确拒绝后本次申请即结束，不再自动弹设置引导；
-    // 只有调用方显式要求(openSettingsOnDeny=true, 例如用户再次点击功能)才引导去设置。
-    if (!openSettingsOnDeny) {
-      hilog.info(DOMAIN, TAG, 'ACCESS_BLUETOOTH denied by user, stop this request');
-      return BluetoothPermissionResult.DENIED;
     }
     try {
       // 文档约束: 用户拒绝过授权后 requestPermissionsFromUser 不再弹窗, 需用权限设置弹窗二次引导授权
