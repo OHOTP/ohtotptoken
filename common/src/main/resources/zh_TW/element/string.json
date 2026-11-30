@@ -1700,6 +1700,22 @@
       "value": "未開啟藍牙權限，無法接收令牌"
     },
     {
+      "name": "watch_privacy_action",
+      "value": "隱私政策"
+    },
+    {
+      "name": "watch_privacy_withdraw",
+      "value": "撤回同意"
+    },
+    {
+      "name": "watch_privacy_developer",
+      "value": "開發者：Enbin Li（OHOTP 開源專案）\n聯絡信箱：enbinli@outlook.com"
+    },
+    {
+      "name": "watch_receive_channel_failed",
+      "value": "接收通道啟動失敗，請重試"
+    },
+    {
       "name": "ble_access_permission_reason",
       "value": "用於透過藍牙與手錶配對並安全同步令牌"
     },

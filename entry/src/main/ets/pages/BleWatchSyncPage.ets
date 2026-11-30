@@ -129,7 +129,7 @@ export struct BleWatchSyncPage {
    * 授权成功后开始扫描. 挂载在 HdsNavDestination 的 onShown 事件(权限弹窗需 UI 就绪后展示).
    */
   private requestPermissionAndStartScan(): void {
-    WearEngineClient.getInstance().requestBluetoothPermission().then((result: BluetoothPermissionResult) => {
+    WearEngineClient.getInstance().requestBluetoothPermission(true).then((result: BluetoothPermissionResult) => {
       if (result === BluetoothPermissionResult.GRANTED) {
         this.startScan();
       } else if (result === BluetoothPermissionResult.RESTRICTED) {

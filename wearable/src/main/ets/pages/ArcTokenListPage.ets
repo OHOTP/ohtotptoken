@@ -8,7 +8,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { AppWindowInfo } from 'common';
 import { ArcTokenItem } from "../components/ArcTokenItem";
-import { startReceiveChannels } from '../utils/ReceiveChannels';
+import { ReceiveChannelStatus, startReceiveChannels } from '../utils/ReceiveChannels';
 
 let tkStore = TokenStore.getInstance();
 
@@ -24,6 +24,8 @@ export struct ArcTokenListPage {
   @Local bleStatus: Resource | undefined = undefined;
   /** 隐私政策是否已同意：未同意时整页只显示隐私政策确认面板 */
   @Local privacyAgreed: boolean = false;
+  /** 隐私政策面板是否显示（首次启动或用户主动重新查看） */
+  @Local privacyVisible: boolean = false;
   /** 接收通道启动中：避免重复点击重复申请/重复启动 */
   @Local receiveBusy: boolean = false;
 
@@ -74,6 +76,7 @@ export struct ArcTokenListPage {
     // 合规(审核 7.17/7.19)：启动阶段不得申请权限或弹框。
     // 已授权时的接收通道由 EntryAbility 静默拉起；未授权则等用户主动点击「从手机接收令牌」。
     this.privacyAgreed = AppPreference.getPreference(PREF_KEYS.PRIVACY_POLICY_AGREED) === true;
+    this.privacyVisible = !this.privacyAgreed;
     if (!this.privacyAgreed) {
       // 圆屏首帧 Scroll 可能停在底部：布局完成后强制回顶一次
       setTimeout(() => {
@@ -128,8 +131,25 @@ export struct ArcTokenListPage {
   acceptPrivacy(): void {
     AppPreference.setPreference(PREF_KEYS.PRIVACY_POLICY_AGREED, true);
     this.privacyAgreed = true;
+    this.privacyVisible = false;
     this.requestListFocus();
   }
+
+  /** 已同意后重新查看隐私政策（入口：令牌长按菜单 / 空态链接） */
+  openPrivacyPolicy(): void {
+    this.privacyVisible = true;
+    setTimeout(() => {
+      this.privacyScroller.scrollEdge(Edge.Top);
+    }, 100);
+  }
+
+  /** 撤回同意：清除标记并停留在隐私面板，未重新同意前不进入功能页、不接收数据 */
+  withdrawPrivacy(): void {
+    AppPreference.setPreference(PREF_KEYS.PRIVACY_POLICY_AGREED, false);
+    this.privacyAgreed = false;
+    this.privacyVisible = true;
+  }
+
 
   /** 不同意隐私政策：退出应用，本次运行不进入任何功能页面 */
   declinePrivacy(): void {
@@ -151,6 +171,11 @@ export struct ArcTokenListPage {
     if (this.receiveBusy) {
       return;
     }
+    // 合规(审核 7.5)：未同意隐私政策前不得接收任何数据，先回到隐私面板
+    if (!this.privacyAgreed) {
+      this.privacyVisible = true;
+      return;
+    }
     this.receiveBusy = true;
     try {
       const result: BluetoothPermissionResult =
@@ -159,12 +184,15 @@ export struct ArcTokenListPage {
         this.showBleStatus($r('app.string.watch_receive_permission_denied'));
         return;
       }
-      await startReceiveChannels(this.appCtx);
-      this.showBleStatus($r('app.string.app_wearable_ble_waiting'));
+      // 两条通道并行启动：任一就绪即可接收，两条都失败时明确提示
+      const status: ReceiveChannelStatus = await startReceiveChannels(this.appCtx);
+      this.showBleStatus(status.anyReady() ?
+        $r('app.string.app_wearable_ble_waiting') :
+        $r('app.string.watch_receive_channel_failed'));
     } catch (err) {
       const e = err as BusinessError;
       hilog.error(e.code, 'ArcTokenListPage', `enableReceive failed: ${e.message}`);
-      this.showBleStatus($r('app.string.watch_receive_permission_denied'));
+      this.showBleStatus($r('app.string.watch_receive_channel_failed'));
     } finally {
       this.receiveBusy = false;
     }
@@ -204,21 +232,51 @@ export struct ArcTokenListPage {
       .focusable(true)
       .focusOnTouch(true)
       .defaultFocus(true)
-      Row({ space: 8 }) {
-        Button($r('app.string.watch_privacy_disagree'))
-          .layoutWeight(1)
-          .height(36)
-          .fontSize(12)
-          .fontColor('#ffe0e0e0')
-          .backgroundColor('#33ffffff')
-          .onClick(() => this.declinePrivacy())
-        Button($r('app.string.watch_privacy_agree'))
-          .layoutWeight(1)
-          .height(36)
-          .fontSize(12)
-          .onClick(() => this.acceptPrivacy())
+      // 开发者与联系方式（审核 7.1/7.6：隐私政策需可识别开发者）
+      Text($r('app.string.watch_privacy_developer'))
+        .fontSize(10)
+        .lineHeight(14)
+        .fontColor('#ff909090')
+        .textAlign(TextAlign.Center)
+        .width('100%')
+      if (this.privacyAgreed) {
+        // 已同意后的复查模式：可关闭，也可撤回同意
+        Row({ space: 8 }) {
+          Button($r('app.string.dialog_btn_cancel'))
+            .layoutWeight(1)
+            .height(36)
+            .fontSize(12)
+            .fontColor('#ffe0e0e0')
+            .backgroundColor('#33ffffff')
+            .onClick(() => {
+              this.privacyVisible = false;
+            })
+          Button($r('app.string.watch_privacy_withdraw'))
+            .layoutWeight(1)
+            .height(36)
+            .fontSize(12)
+            .fontColor('#ffe0e0e0')
+            .backgroundColor('#33ffffff')
+            .onClick(() => this.withdrawPrivacy())
+        }
+        .width('100%')
+      } else {
+        Row({ space: 8 }) {
+          Button($r('app.string.watch_privacy_disagree'))
+            .layoutWeight(1)
+            .height(36)
+            .fontSize(12)
+            .fontColor('#ffe0e0e0')
+            .backgroundColor('#33ffffff')
+            .onClick(() => this.declinePrivacy())
+          Button($r('app.string.watch_privacy_agree'))
+            .layoutWeight(1)
+            .height(36)
+            .fontSize(12)
+            .onClick(() => this.acceptPrivacy())
+        }
+        .width('100%')
       }
-      .width('100%')
     }
     .width('100%')
     .height('100%')
@@ -299,8 +357,8 @@ export struct ArcTokenListPage {
   }
 
   build() {
-    if (!this.privacyAgreed) {
-      // 首次启动：先确认隐私政策；未同意不进入主界面（审核 7.5 隐私政策告知）
+    if (this.privacyVisible) {
+      // 首次启动或用户主动重新查看：隐私政策面板（同意后才进入主界面）
       this.PrivacyPanel()
     } else {
       this.MainContent()
@@ -329,14 +387,22 @@ export struct ArcTokenListPage {
             .margin({ top: 14 })
             .enabled(!this.receiveBusy)
             .onClick(() => this.enableReceive())
+          // 隐私政策入口（空态也能重新查看）
+          Button($r('app.string.watch_privacy_action'))
+            .height(32)
+            .fontSize(12)
+            .margin({ top: 8 })
+            .backgroundColor(Color.Transparent)
+            .fontColor('#ffb0b0b0')
+            .onClick(() => this.openPrivacyPolicy())
         }
         .justifyContent(FlexAlign.Center)
         .width('100%')
         .height('100%')
         .padding({ left: this.roundInset(), right: this.roundInset() })
         .alignItems(HorizontalAlign.Center)
-      }
-      ArcList({ initialIndex: 0, scroller: this.listScroller }) {
+      } else {
+        ArcList({ initialIndex: 0, scroller: this.listScroller }) {
         ForEach(this.CurrentTokens,
           (token: TokenConfig, index: number) => {
             ArcListItem() {
@@ -344,7 +410,8 @@ export struct ArcTokenListPage {
                 Config: token,
                 Update: async (conf_new): Promise<boolean> => {
                   return await this.updateTokenConfig(conf_new, false);
-                }
+                },
+                onOpenPrivacy: () => this.openPrivacyPolicy()
               })
             }
             .padding({ left: 10, right: 10 })
@@ -369,6 +436,7 @@ export struct ArcTokenListPage {
       .focusable(true)
       .focusOnTouch(true)
       .defaultFocus(true)
+      }
 
       // 已有令牌时的重新同步入口：同样只在用户点击时申请权限（审核 7.17）
       if (this.CurrentTokens.length > 0) {

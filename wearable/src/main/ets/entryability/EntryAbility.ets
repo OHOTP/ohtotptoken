@@ -6,7 +6,7 @@ import {
 } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppStorageV2, window } from '@kit.ArkUI';
-import { AppPreference, AppWindowInfo, PermissionManager, TokenStore } from 'common';
+import { AppPreference, AppWindowInfo, PermissionManager, PREF_KEYS, TokenStore } from 'common';
 import { startReceiveChannels } from '../utils/ReceiveChannels';
 
 const TAG: string = 'WearableEntry';
@@ -103,6 +103,13 @@ export default class EntryAbility extends UIAbility {
       await TokenStore.getInstance().initTokenStore();
     } catch (err) {
       hilog.error(0x0000, TAG, `initTokenStore failed: ${JSON.stringify(err)}`);
+      return;
+    }
+    // 合规(审核 7.5/7.17): 未同意隐私政策前不得接收任何数据，
+    // 已授权蓝牙的老用户升级后同样要先完成隐私确认。
+    const privacyAgreed: boolean = AppPreference.getPreference(PREF_KEYS.PRIVACY_POLICY_AGREED) === true;
+    if (!privacyAgreed) {
+      hilog.info(0x0000, TAG, 'privacy not agreed, receive channels stay closed');
       return;
     }
     try {

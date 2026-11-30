@@ -242,7 +242,7 @@ export class WearEngineClient {
    * 参照 request-user-authorization 开发步骤: 先查询授权状态, 未授权则拉起弹窗向用户申请.
    * @returns 授权结果(已授权/受限/未授权)
    */
-  public async requestBluetoothPermission(): Promise<BluetoothPermissionResult> {
+  public async requestBluetoothPermission(openSettingsOnDeny: boolean = false): Promise<BluetoothPermissionResult> {
     const permission: Permissions = 'ohos.permission.ACCESS_BLUETOOTH';
     const granted: boolean = await PermissionManager.getInstance().checkPermissionGrantBool(permission);
     if (granted) {
@@ -267,6 +267,12 @@ export class WearEngineClient {
     } catch (err) {
       const e = err as BusinessError;
       hilog.error(e.code, TAG, `requestPermissionsFromUser failed: ${e.message}`);
+    }
+    // 审核要求(7.19): 首次明确拒绝后本次申请即结束，不再自动弹设置引导；
+    // 只有调用方显式要求(openSettingsOnDeny=true, 例如用户再次点击功能)才引导去设置。
+    if (!openSettingsOnDeny) {
+      hilog.info(DOMAIN, TAG, 'ACCESS_BLUETOOTH denied by user, stop this request');
+      return BluetoothPermissionResult.DENIED;
     }
     try {
       // 文档约束: 用户拒绝过授权后 requestPermissionsFromUser 不再弹窗, 需用权限设置弹窗二次引导授权

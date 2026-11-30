@@ -61,7 +61,7 @@ export struct WatchSyncPage {
    * 约束: 权限弹窗必须在页面 UI 就绪后展示, aboutToAppear 中调用会因 Content 未加载完成而静默失败.
    */
   private requestPermissionAndRefreshDevices(): void {
-    WearEngineClient.getInstance().requestBluetoothPermission().then((result: BluetoothPermissionResult) => {
+    WearEngineClient.getInstance().requestBluetoothPermission(true).then((result: BluetoothPermissionResult) => {
       if (result === BluetoothPermissionResult.GRANTED) {
         this.refreshDevices();
       } else if (result === BluetoothPermissionResult.RESTRICTED) {

@@ -1674,6 +1674,22 @@
       "value": "Bluetooth permission not granted, cannot receive tokens"
     },
     {
+      "name": "watch_privacy_action",
+      "value": "Privacy Policy"
+    },
+    {
+      "name": "watch_privacy_withdraw",
+      "value": "Withdraw consent"
+    },
+    {
+      "name": "watch_privacy_developer",
+      "value": "Developer: Enbin Li (OHOTP open-source project)\nContact: enbinli@outlook.com"
+    },
+    {
+      "name": "watch_receive_channel_failed",
+      "value": "Failed to start receiving. Please try again."
+    },
+    {
       "name": "ble_access_permission_reason",
       "value": "Used to pair with wearable devices and securely sync tokens"
     },
