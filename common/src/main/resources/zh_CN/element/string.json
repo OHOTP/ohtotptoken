@@ -1708,10 +1708,6 @@
       "value": "撤回同意"
     },
     {
-      "name": "watch_privacy_developer",
-      "value": "开发者：Enbin Li（OHOTP 开源项目）\n联系邮箱：enbinli@outlook.com"
-    },
-    {
       "name": "watch_receive_channel_failed",
       "value": "接收通道启动失败，请重试"
     },

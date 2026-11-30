@@ -214,15 +214,18 @@ export struct ArcTokenListPage {
         .textAlign(TextAlign.Center)
         .width('100%')
       Scroll(this.privacyScroller) {
-        Text($r('app.string.watch_privacy_body'))
-          .fontSize(11)
-          .lineHeight(16)
-          .fontColor('#ffd0d0d0')
-          .width('100%')
-          // 圆屏首帧可能保留错误滚动位置，出现时强制回到顶部
-          .onAppear(() => {
-            this.privacyScroller.scrollEdge(Edge.Top);
-          })
+        Column({ space: 8 }) {
+          Text($r('app.string.watch_privacy_body'))
+            .fontSize(11)
+            .lineHeight(16)
+            .fontColor('#ffd0d0d0')
+            .width('100%')
+        }
+        .width('100%')
+        // 圆屏首帧可能保留错误滚动位置，出现时强制回到顶部
+        .onAppear(() => {
+          this.privacyScroller.scrollEdge(Edge.Top);
+        })
       }
       .layoutWeight(1)
       .width('100%')
@@ -232,13 +235,6 @@ export struct ArcTokenListPage {
       .focusable(true)
       .focusOnTouch(true)
       .defaultFocus(true)
-      // 开发者与联系方式（审核 7.1/7.6：隐私政策需可识别开发者）
-      Text($r('app.string.watch_privacy_developer'))
-        .fontSize(10)
-        .lineHeight(14)
-        .fontColor('#ff909090')
-        .textAlign(TextAlign.Center)
-        .width('100%')
       if (this.privacyAgreed) {
         // 已同意后的复查模式：可关闭，也可撤回同意
         Row({ space: 8 }) {
@@ -459,6 +455,17 @@ export struct ArcTokenListPage {
               })
           }
           Row() {
+            // 隐私政策常驻入口（触屏设备无法通过右键菜单复查）
+            Button({ type: ButtonType.Circle }) {
+              SymbolGlyph($r('sys.symbol.person_shield'))
+                .fontSize(18)
+                .fontColor([Color.White])
+            }
+            .width(36)
+            .height(36)
+            .backgroundColor('#33ffffff')
+            .accessibilityText($r('app.string.watch_privacy_action'))
+            .onClick(() => this.openPrivacyPolicy())
             Button({ type: ButtonType.Circle }) {
               SymbolGlyph($r('sys.symbol.arrow_clockwise'))
                 .fontSize(18)
@@ -472,8 +479,12 @@ export struct ArcTokenListPage {
             .onClick(() => this.enableReceive())
           }
           .width('100%')
-          .justifyContent(FlexAlign.End)
-          .padding({ right: this.roundInset(), bottom: this.roundInset() })
+          .justifyContent(FlexAlign.SpaceBetween)
+          .padding({
+            left: this.roundInset(),
+            right: this.roundInset(),
+            bottom: this.roundInset()
+          })
         }
         .width('100%')
         .height('100%')

@@ -1700,10 +1700,6 @@
       "value": "Withdraw consent"
     },
     {
-      "name": "watch_privacy_developer",
-      "value": "Developer: Enbin Li (OHOTP open-source project)\nContact: enbinli@outlook.com"
-    },
-    {
       "name": "watch_receive_channel_failed",
       "value": "Failed to start receiving. Please try again."
     },
