@@ -421,6 +421,50 @@ export struct ArcTokenListPage {
           }, (item: TokenConfig) => {
             return JSON.stringify(item)
           })
+        // 列表末尾的操作区：隐私政策 + 重新接收；随列表滚动，不覆盖令牌内容
+        ArcListItem() {
+          Column({ space: 10 }) {
+            // 同步/权限结果提示：放在操作区上方，不遮挡令牌
+            if (this.bleStatus !== undefined) {
+              Text(this.bleStatus)
+                .fontSize(12)
+                .fontColor('#ffe0e0e0')
+                .textAlign(TextAlign.Center)
+                .maxLines(2)
+                .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+                .backgroundColor('#99000000')
+                .borderRadius(12)
+            }
+            Row({ space: 16 }) {
+              // 隐私政策入口（触屏设备无法通过右键菜单复查）
+              Button({ type: ButtonType.Circle }) {
+                SymbolGlyph($r('sys.symbol.person_shield'))
+                  .fontSize(18)
+                  .fontColor([Color.White])
+              }
+              .width(36)
+              .height(36)
+              .backgroundColor('#33ffffff')
+              .accessibilityText($r('app.string.watch_privacy_action'))
+              .onClick(() => this.openPrivacyPolicy())
+              Button({ type: ButtonType.Circle }) {
+                SymbolGlyph($r('sys.symbol.arrow_clockwise'))
+                  .fontSize(18)
+                  .fontColor([Color.White])
+              }
+              .width(36)
+              .height(36)
+              .backgroundColor('#33ffffff')
+              .enabled(!this.receiveBusy)
+              .accessibilityText($r('app.string.watch_receive_action'))
+              .onClick(() => this.enableReceive())
+            }
+          }
+          .width('100%')
+          .padding({ top: 6, bottom: 10 })
+          .alignItems(HorizontalAlign.Center)
+        }
+        .padding({ left: 10, right: 10 })
       }
       .layoutWeight(1)
       .width('100%')
@@ -432,63 +476,6 @@ export struct ArcTokenListPage {
       .focusable(true)
       .focusOnTouch(true)
       .defaultFocus(true)
-      }
-
-      // 已有令牌时的重新同步入口：同样只在用户点击时申请权限（审核 7.17）
-      if (this.CurrentTokens.length > 0) {
-        Column() {
-          Blank()
-          // 同步/权限结果提示：没有空态文案区时也要能看到反馈
-          if (this.bleStatus !== undefined) {
-            Text(this.bleStatus)
-              .fontSize(12)
-              .fontColor('#ffe0e0e0')
-              .textAlign(TextAlign.Center)
-              .maxLines(2)
-              .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-              .backgroundColor('#99000000')
-              .borderRadius(12)
-              .margin({
-                left: this.roundInset(),
-                right: this.roundInset(),
-                bottom: 6
-              })
-          }
-          Row() {
-            // 隐私政策常驻入口（触屏设备无法通过右键菜单复查）
-            Button({ type: ButtonType.Circle }) {
-              SymbolGlyph($r('sys.symbol.person_shield'))
-                .fontSize(18)
-                .fontColor([Color.White])
-            }
-            .width(36)
-            .height(36)
-            .backgroundColor('#33ffffff')
-            .accessibilityText($r('app.string.watch_privacy_action'))
-            .onClick(() => this.openPrivacyPolicy())
-            Button({ type: ButtonType.Circle }) {
-              SymbolGlyph($r('sys.symbol.arrow_clockwise'))
-                .fontSize(18)
-                .fontColor([Color.White])
-            }
-            .width(36)
-            .height(36)
-            .backgroundColor('#33ffffff')
-            .enabled(!this.receiveBusy)
-            .accessibilityText($r('app.string.watch_receive_action'))
-            .onClick(() => this.enableReceive())
-          }
-          .width('100%')
-          .justifyContent(FlexAlign.SpaceBetween)
-          .padding({
-            left: this.roundInset(),
-            right: this.roundInset(),
-            bottom: this.roundInset()
-          })
-        }
-        .width('100%')
-        .height('100%')
-        .hitTestBehavior(HitTestMode.Transparent)
       }
     }
     // 与启动窗口背景保持一致，避免冷启动出现白屏转场
