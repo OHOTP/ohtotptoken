@@ -49,8 +49,7 @@ function makeToken(uuid: string, secret: string, rank: number = 0, type: otpType
   return token;
 }
 
-function freshCardStore(): TokenCardStore {
-  const prefKv = new MemoryPrefKv();
+function freshCardStore(prefKv: MemoryPrefKv = new MemoryPrefKv()): TokenCardStore {
   const store = TokenCardStore.getInstance();
   store.useStoreForTest(prefKv);
   return store;
@@ -126,7 +125,7 @@ export default function tokenCardStoreTest() {
 
       const config: CardConfig = { formId: 'f1', formName: 'Card One', tokenUUIDs: ['u1', 'missing'] };
       AppPreference.setPreference(PREF_KEYS.APPEARANCE_TOKEN_COUNTER_NEXT_MARGIN, 9);
-      const data = await store.generateCardData('f1', config);
+      const data = await store.generateCardData('f1', false, config);
 
       expect(data['hasToken']).assertEqual('true');
       expect(data['token0_issuer']).assertEqual('GitHub');
@@ -135,8 +134,8 @@ export default function tokenCardStoreTest() {
       expect(data['token0_period']).assertEqual('60');
       expect(data['token0_type']).assertEqual('0');
       expect(data['token0_counter']).assertEqual('0');
-      // 用户设置的过期阈值流入卡片数据
-      expect(data['token0_next_margin']).assertEqual('9');
+      expect(data['token0_uuid']).assertEqual('u1');
+      expect(data['nextMargin']).assertEqual(9);
       // 第二个槽位找不到令牌：保持空
       expect(data['token1_issuer']).assertEqual('');
     });
@@ -145,21 +144,47 @@ export default function tokenCardStoreTest() {
       const store = freshCardStore();
       await bindTokenStore([makeToken('u1', 's', 0)]);
       const config: CardConfig = { formId: 'f1', formName: 'Card One', tokenUUIDs: ['u1'] };
-      // 非数字偏好 → typeof 守卫走兜底 5
-      AppPreference.setPreference(PREF_KEYS.APPEARANCE_TOKEN_COUNTER_NEXT_MARGIN, 'oops');
-      const data = await store.generateCardData('f1', config);
-      expect(data['token0_next_margin']).assertEqual('5');
+      const marginKey = PREF_KEYS.APPEARANCE_TOKEN_COUNTER_NEXT_MARGIN;
+      const previousMargin = AppPreference.getPreference(marginKey);
+      AppPreference.setPreference(marginKey, 'oops');
+      try {
+        const data = await store.generateCardData('f1', false, config);
+        expect(data['nextMargin']).assertEqual(5);
+      } finally {
+        AppPreference.setPreference(marginKey, previousMargin);
+      }
+    });
+
+    it('generate_card_data_reads_saved_threshold_and_theme_colors', 0, async () => {
+      const prefs = new MemoryPrefKv();
+      const store = freshCardStore(prefs);
+      await bindTokenStore([makeToken('u1', 's')]);
+      await store.saveCardConfig({ formId: 'f1', formName: 'Card One', tokenUUIDs: ['u1'] });
+      await prefs.setValue<number>(PREF_KEYS.APPEARANCE_TOKEN_COLOR, 0xFF495667);
+      await prefs.setValue<number>(PREF_KEYS.APPEARANCE_TOKEN_NEXT_COLOR, 0xFFA10000);
+      await prefs.setValue<number>(PREF_KEYS.APPEARANCE_TOKEN_COLOR_DARK, 0xFF94ABCF);
+      await prefs.setValue<number>(PREF_KEYS.APPEARANCE_TOKEN_NEXT_COLOR_DARK, 0xFFFF7000);
+      await prefs.setValue<number>(PREF_KEYS.APPEARANCE_TOKEN_COUNTER_NEXT_MARGIN, 0);
+
+      const light = await store.generateCardData('f1', false);
+      expect(light['codeColor']).assertEqual(0xFF495667);
+      expect(light['warningColor']).assertEqual(0xFFA10000);
+      expect(light['nextMargin']).assertEqual(0);
+      const dark = await store.generateCardData('f1', true);
+      expect(dark['codeColor']).assertEqual(0xFF94ABCF);
+      expect(dark['warningColor']).assertEqual(0xFFFF7000);
+      expect(dark['nextMargin']).assertEqual(0);
     });
 
     it('generate_card_data_without_config_or_tokens_is_empty', 0, async () => {
       const store = freshCardStore();
       await bindTokenStore([]);
 
-      const noConfig = await store.generateCardData('none');
+      const noConfig = await store.generateCardData('none', false);
       expect(noConfig['hasToken']).assertEqual('false');
 
       const emptyTokens: CardConfig = { formId: 'f1', formName: 'Card One', tokenUUIDs: [] };
-      const noBound = await store.generateCardData('f1', emptyTokens);
+      const noBound = await store.generateCardData('f1', false, emptyTokens);
       expect(noBound['hasToken']).assertEqual('false');
     });
 

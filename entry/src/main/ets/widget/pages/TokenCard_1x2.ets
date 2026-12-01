@@ -1,4 +1,4 @@
-import { generateCardOTP } from '../utils/CardOTPUtils';
+import { captureCardOTP } from '../utils/CardOTPUtils';
 
 let cardStorage1x2 = new LocalStorage();
 
@@ -16,41 +16,40 @@ struct TokenCard_1x2 {
   @LocalStorageProp('token0_period') token0Period: string = '30';
   @LocalStorageProp('token0_type') token0Type: string = '0';
   @LocalStorageProp('token0_counter') token0Counter: string = '0';
-  @LocalStorageProp('token0_uuid') token0UUID: string = '';
-  @LocalStorageProp('token0_next_margin') token0NextMargin: string = '5';
+  @LocalStorageProp('token0_uuid') @Watch('resetCounter') token0UUID: string = '';
+  @LocalStorageProp('nextMargin') nextMargin: number = 5;
+  @LocalStorageProp('codeColor') codeColor: number = 0xFF254FF7;
+  @LocalStorageProp('warningColor') warningColor: number = 0xFFD71616;
   @State isFlipped: boolean = false;
   @State currentCode: string = '';
-  @State localCounterOffset: number = 0;
-  @State remaining: number = 30;
-  private timerController: TextTimerController = new TextTimerController();
-  private lastTimeStep: number = -1;
+  @State remaining: number = -1;
+  private nextCounter: number = 0;
 
-  private isHOTP(): boolean {
-    return this.token0Type === '2';
+  private resetCounter(): void {
+    this.nextCounter = 0;
   }
 
-  private updateCountdown(): void {
-    const period = parseInt(this.token0Period) || 30;
-    const seconds = Math.floor(Date.now() / 1000);
-    this.remaining = period - (seconds % period);
-    const timeStep = Math.floor(seconds / period);
-    if (timeStep !== this.lastTimeStep) {
-      this.currentCode = this.computeOTP();
-      this.lastTimeStep = timeStep;
+  private revealToken(): void {
+    const isHOTP = this.token0Type === '2';
+    const counter = isHOTP ? Math.max(Number(this.token0Counter), this.nextCounter) : -1;
+    const snapshot = captureCardOTP(this.token0Secret, this.token0Algorithm, Number(this.token0Digits),
+      Number(this.token0Period), this.token0Type, counter);
+    this.currentCode = snapshot.code;
+    this.remaining = snapshot.remaining;
+    if (isHOTP) {
+      this.nextCounter = counter + 1;
+      postCardAction(this, {
+        action: 'message',
+        params: {
+          action: 'increment_counter',
+          tokenUUID: this.token0UUID,
+        }
+      });
     }
   }
 
-  private computeOTP(): string {
-    if (this.token0Secret === '') return '';
-    const counter = this.isHOTP() ? parseInt(this.token0Counter) + this.localCounterOffset : -1;
-    return generateCardOTP(
-      this.token0Secret,
-      this.token0Algorithm || 'SHA1',
-      parseInt(this.token0Digits) || 6,
-      parseInt(this.token0Period) || 30,
-      this.token0Type,
-      counter,
-    );
+  private currentCodeColor(): number {
+    return this.remaining >= 0 && this.remaining <= this.nextMargin ? this.warningColor : this.codeColor;
   }
 
   build() {
@@ -97,20 +96,7 @@ struct TokenCard_1x2 {
         .padding({ left: 8, right: 8, top: 4, bottom: 4 })
         .onClick(() => {
           if (!this.isFlipped) {
-            this.currentCode = this.computeOTP();
-            if (this.isHOTP()) {
-              this.localCounterOffset++;
-              postCardAction(this, {
-                action: 'call',
-                bundleName: 'smartcityshenzhen.yylx.totptoken',
-                abilityName: 'EntryFormAbility',
-                params: {
-                  action: 'increment_counter',
-                  tokenUUID: this.token0UUID,
-                  formId: this.formId,
-                }
-              });
-            }
+            this.revealToken();
           }
           this.isFlipped = !this.isFlipped;
         })
@@ -156,50 +142,32 @@ struct TokenCard_1x2 {
   @Builder
   TokenBackView() {
     Column({ space: 3 }) {
-      Stack() {
-        Text(this.currentCode)
-          .fontSize(18)
-          .minFontSize(10)
-          .maxFontSize(18)
+      Text(this.currentCode)
+        .fontSize(18)
+        .minFontSize(10)
+        .maxFontSize(18)
+        .maxLines(1)
+        .fontColor(this.currentCodeColor())
+        .fontWeight(FontWeight.Bold)
+        .letterSpacing(1)
+        .fontFamily('monospace')
+        .width('100%')
+        .layoutWeight(1)
+        .clip(true)
+      Row({ space: 4 }) {
+        Text(this.token0Name || this.token0Issuer)
+          .fontSize(9)
+          .fontColor($r('app.color.card_text_secondary'))
           .maxLines(1)
-          .fontColor(!this.isHOTP() && this.remaining <= Number(this.token0NextMargin)
-            ? $r('app.color.card_code_warning') : $r('app.color.card_code'))
-          .fontWeight(FontWeight.Bold)
-          .letterSpacing(1)
-          .fontFamily('monospace')
-          .width('100%')
-          .height('100%')
-        if (!this.isHOTP()) {
-          // 透明计时组件仅驱动自动换码和临期变色，不占用额外布局空间。
-          TextTimer({ controller: this.timerController })
-            .format('ss')
-            .width(1)
-            .height(1)
-            .opacity(0)
-            .accessibilityLevel('no')
-            .onTimer(() => this.updateCountdown())
-            .onAppear(() => {
-              this.lastTimeStep = -1;
-              this.updateCountdown();
-              this.timerController.start();
-            })
-            .onDisAppear(() => {
-              this.timerController.pause();
-            })
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+        if (this.remaining >= 0) {
+          Text(`${this.remaining}s`)
+            .fontSize(9)
+            .fontColor(this.currentCodeColor())
         }
       }
       .width('100%')
-      .layoutWeight(1)
-      .clip(true)
-      Text(this.token0Issuer)
-        .fontSize(8)
-        .fontColor($r('app.color.card_text_secondary'))
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .width('100%')
-        .height(12)
-        .clip(true)
-
     }
     .width('100%')
     .height('100%')

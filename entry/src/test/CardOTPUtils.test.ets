@@ -1,5 +1,5 @@
 import { describe, it, expect } from '@ohos/hypium';
-import { generateCardOTP } from '../main/ets/widget/utils/CardOTPUtils';
+import { captureCardOTP, generateCardOTP } from '../main/ets/widget/utils/CardOTPUtils';
 
 /**
  * CardOTPUtils 单元测试。
@@ -101,6 +101,26 @@ export default function cardOTPUtilsTest() {
       // 导入数据可能带 digits=0 / period=0，此前会算出 1 位码或除零
       expect(generateCardOTP(RFC_SECRET, 'SHA1', 0, 30, '2', 1)).assertEqual('287082');
       expect(generateCardOTP(RFC_SECRET, 'SHA1', 6, 0, '0').length).assertEqual(6);
+    });
+
+    it('snapshot_uses_same_time_for_code_and_remaining_seconds', 0, () => {
+      const before = captureCardOTP(RFC_SECRET, 'SHA1', 8, 30, '0', -1, 59);
+      expect(before.code).assertEqual('94287082');
+      expect(before.remaining).assertEqual(1);
+
+      const after = captureCardOTP(RFC_SECRET, 'SHA1', 8, 30, '0', -1, 60);
+      expect(after.code).assertEqual('37359152');
+      expect(after.remaining).assertEqual(30);
+    });
+
+    it('snapshot_uses_custom_period_and_hotp_has_no_remaining_time', 0, () => {
+      const totp = captureCardOTP(RFC_SECRET, 'SHA1', 6, 60, '0', -1, 59);
+      expect(totp.code).assertEqual('755224');
+      expect(totp.remaining).assertEqual(1);
+
+      const hotp = captureCardOTP(RFC_SECRET, 'SHA1', 6, 30, '2', 1, 60);
+      expect(hotp.code).assertEqual('287082');
+      expect(hotp.remaining).assertEqual(-1);
     });
 
     it('totp_path_returns_digit_sized_numeric_string', 0, () => {

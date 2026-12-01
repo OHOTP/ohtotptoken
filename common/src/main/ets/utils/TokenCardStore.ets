@@ -1,10 +1,8 @@
 import { PreferenceManager } from "./PreferenceManager";
 import { TokenConfig, otpType } from "./TokenConfig";
 import { TokenStore } from "./TokenStore";
-import { generateOTP } from "./TokenUtils";
 import { AppPreference, PREF_KEYS } from "./AppPreference";
 import { KeyValueStore } from "./StoragePorts";
-import { systemDateTime } from "@kit.BasicServicesKit";
 
 export interface CardConfig {
   formId: string;
@@ -35,6 +33,7 @@ export function emptyCardData(formId: string, formName: string): Record<string, 
     data[`token${i}_period`] = '';
     data[`token${i}_type`] = '';
     data[`token${i}_counter`] = '';
+    data[`token${i}_uuid`] = '';
   }
   return data;
 }
@@ -103,7 +102,29 @@ export class TokenCardStore {
     return -1;
   }
 
-  async generateCardData(formId: string, config?: CardConfig): Promise<Record<string, Object>> {
+  async generateCardAppearanceData(darkMode: boolean, readStored: boolean,
+    data: Record<string, Object> = {}): Promise<Record<string, Object>> {
+    const normal = darkMode ? PREF_KEYS.APPEARANCE_TOKEN_COLOR_DARK : PREF_KEYS.APPEARANCE_TOKEN_COLOR;
+    const warning = darkMode ? PREF_KEYS.APPEARANCE_TOKEN_NEXT_COLOR_DARK : PREF_KEYS.APPEARANCE_TOKEN_NEXT_COLOR;
+    const margin = PREF_KEYS.APPEARANCE_TOKEN_COUNTER_NEXT_MARGIN;
+    data['codeColor'] = AppPreference.getPreference(normal) as number;
+    data['warningColor'] = AppPreference.getPreference(warning) as number;
+    const configuredMargin = AppPreference.getPreference(margin);
+    data['nextMargin'] = typeof configuredMargin === 'number' ? configuredMargin : 5;
+    if (readStored) {
+      // 卡片扩展进程和应用的设置缓存独立，从持久化存储读取实际值。
+      data['codeColor'] = (await this.prefStore.getValue<number>(normal)) ?? data['codeColor'];
+      data['warningColor'] = (await this.prefStore.getValue<number>(warning)) ?? data['warningColor'];
+      const storedMargin = await this.prefStore.getValue<number | string>(margin);
+      if (typeof storedMargin === 'number') {
+        data['nextMargin'] = storedMargin;
+      }
+    }
+    return data;
+  }
+
+  async generateCardData(formId: string, darkMode: boolean, config?: CardConfig): Promise<Record<string, Object>> {
+    const readStored = config === undefined;
     if (!config) {
       config = await this.getCardConfig(formId) ?? undefined;
     }
@@ -115,7 +136,7 @@ export class TokenCardStore {
     await tkStore.LoadTokenByDataBase();
     const allTokens = await tkStore.getTokens();
 
-    const formData = emptyCardData(formId, config.formName);
+    const formData = await this.generateCardAppearanceData(darkMode, readStored, emptyCardData(formId, config.formName));
 
     let hasAnyToken = false;
     for (let i = 0; i < Math.min(config.tokenUUIDs.length, 2); i++) {
@@ -130,9 +151,7 @@ export class TokenCardStore {
         formData[`token${i}_period`] = String(token.TokenPeriod);
         formData[`token${i}_type`] = String(token.TokenType ?? otpType.TOTP);
         formData[`token${i}_counter`] = String(token.TokenCounter ?? 0);
-        // 即将过期阈值(用户设置): 卡片进度条剩余时间低于该值变红
-        const nextMargin = AppPreference.getPreference(PREF_KEYS.APPEARANCE_TOKEN_COUNTER_NEXT_MARGIN);
-        formData[`token${i}_next_margin`] = String(typeof nextMargin === 'number' ? nextMargin : 5);
+        formData[`token${i}_uuid`] = token.TokenUUID;
       }
     }
 
