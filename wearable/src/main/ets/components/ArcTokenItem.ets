@@ -23,6 +23,8 @@ let tkStore = TokenStore.getInstance();
 export struct ArcTokenItem {
   @Require @Param Config: TokenConfig = new TokenConfig();
   @Event Update: (conf: TokenConfig) => Promise<boolean> = async () => false;
+  /** 打开隐私政策（手表端没有设置页，借用令牌长按菜单作为入口） */
+  @Event onOpenPrivacy: () => void = () => {};
 
   @Local token_preference: TokenPreference = AppStorageV2.connect(TokenPreference) as TokenPreference;
   @Local window: AppWindowInfo = AppStorageV2.connect(AppWindowInfo) as AppWindowInfo;
@@ -323,6 +325,11 @@ export struct ArcTokenItem {
           this.openQRCodeDialog();
         })
         .accessibilityText($r('app.string.token_right_menu_show_qrcode'))
+      MenuItem({ content: $r('app.string.watch_privacy_action') })
+        .onClick(() => {
+          this.onOpenPrivacy();
+        })
+        .accessibilityText($r('app.string.watch_privacy_action'))
       MenuItem({ symbolStartIcon: this.menu_icon_trash, content: $r('app.string.token_right_menu_delete') })
         .onClick(() => {
           this.getUIContext().showAlertDialog({

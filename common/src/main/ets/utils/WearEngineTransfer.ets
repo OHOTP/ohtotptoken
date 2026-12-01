@@ -242,7 +242,7 @@ export class WearEngineClient {
    * 参照 request-user-authorization 开发步骤: 先查询授权状态, 未授权则拉起弹窗向用户申请.
    * @returns 授权结果(已授权/受限/未授权)
    */
-  public async requestBluetoothPermission(): Promise<BluetoothPermissionResult> {
+  public async requestBluetoothPermission(openSettingsOnDeny: boolean = false): Promise<BluetoothPermissionResult> {
     const permission: Permissions = 'ohos.permission.ACCESS_BLUETOOTH';
     const granted: boolean = await PermissionManager.getInstance().checkPermissionGrantBool(permission);
     if (granted) {
@@ -263,6 +263,15 @@ export class WearEngineClient {
       if (auth === BluetoothPermissionResult.RESTRICTED) {
         hilog.warn(DOMAIN, TAG, 'ACCESS_BLUETOOTH RESTRICTED, bluetooth switch may be off');
         return BluetoothPermissionResult.RESTRICTED;
+      }
+      // 审核要求(7.19): **本次真的弹了窗且被拒绝** 时到此为止，只在页面提示；
+      // 若本次没有弹窗(dialogShown=false，说明此前已拒绝过)，用户这次点击属于主动重试，
+      // 继续走下面的「设置」引导，否则用户会永远卡在无权限且无法恢复的状态。
+      const dialogShown: boolean = data.dialogShownResults !== undefined &&
+        data.dialogShownResults.length > 0 && data.dialogShownResults[0];
+      if (dialogShown && !openSettingsOnDeny) {
+        hilog.info(DOMAIN, TAG, 'ACCESS_BLUETOOTH denied in dialog, stop this request');
+        return BluetoothPermissionResult.DENIED;
       }
     } catch (err) {
       const e = err as BusinessError;
