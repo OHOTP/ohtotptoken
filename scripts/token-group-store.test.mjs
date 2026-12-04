@@ -19,6 +19,8 @@ function fixture(initial = []) {
   let saved = structuredClone(initial);
   let failSave = false;
   let sequence = 0;
+  // 选中分组已改为持久化到偏好；这里用内存 Map 模拟 AppPreference
+  const prefs = new Map();
   const kv = {
     getValue: async () => structuredClone(saved),
     setValue: async (_key, groups) => {
@@ -29,12 +31,20 @@ function fixture(initial = []) {
   const { TokenGroup, TokenGroupStore } = runInNewContext(code, {
     AppStorageV2: { connect: (_type, factory) => factory() },
     util: { generateRandomUUID: () => `group-${++sequence}` },
-    KvManager: { getInstance: () => kv }
+    KvManager: { getInstance: () => kv },
+    AppPreference: {
+      getPreference: (key) => (prefs.has(key) ? prefs.get(key) : ''),
+      setPreference: (key, value) => {
+        prefs.set(key, value);
+      }
+    },
+    PREF_KEYS: { TOKEN_GROUP_SELECTED_ID: 'app_token_group_selected_id' }
   });
   return {
     store: TokenGroupStore.getInstance(), TokenGroup,
     persisted: () => structuredClone(saved),
-    fail: () => { failSave = true; }
+    fail: () => { failSave = true; },
+    prefs
   };
 }
 
@@ -134,4 +144,24 @@ test('save failure leaves the prior name and color unchanged', async () => {
   assert.equal(store.state.groups[0].name, 'A');
   assert.equal(store.state.groups[0].color, 0xFF112233);
   assert.equal(persisted()[0].color, 0xFF112233);
+});
+
+test('selected group persists across reload and falls back when removed', async () => {
+  const { store, prefs } = fixture([
+    { id: 'a', name: 'A' },
+    { id: 'b', name: 'B' }
+  ]);
+  await store.load();
+  store.selectGroup('b');
+  assert.equal(prefs.get('app_token_group_selected_id'), 'b');
+
+  // 模拟重启：从偏好恢复上次显示的分组
+  await store.load();
+  assert.equal(store.state.selectedId, 'b');
+
+  // 分组被删除后重新加载：回落「全部令牌」并同步持久化
+  await store.remove('b');
+  await store.load();
+  assert.equal(store.state.selectedId, '__all__');
+  assert.equal(prefs.get('app_token_group_selected_id'), '__all__');
 });

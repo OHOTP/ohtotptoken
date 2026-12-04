@@ -231,7 +231,8 @@ struct Index {
       return;
     }
     this.exitMultiSelect();
-    this.groupState.selectedId = id;
+    // 通过 Store 切换，顺带持久化「默认显示的分组」
+    TokenGroupStore.getInstance().selectGroup(id);
     this.tokenListScroller.scrollTo({ xOffset: 0, yOffset: 0 });
     if (this.selectedTokenUUID !== '' &&
       !this.displayTokens.some(token => token.TokenUUID === this.selectedTokenUUID)) {

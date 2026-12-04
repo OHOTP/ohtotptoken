@@ -109,6 +109,8 @@ export enum PREF_KEYS {
   SHOW_ADD_TOKEN_ICON_GUIDE = 'app_show_add_token_icon_guide',
   /** 隐私政策是否已同意（手表首次启动弹窗；未同意时不进入主界面） */
   PRIVACY_POLICY_AGREED = 'app_privacy_policy_agreed',
+  /** 上次显示的分组 ID（空字符串表示「全部令牌」），用于下次启动默认展示 */
+  TOKEN_GROUP_SELECTED_ID = 'app_token_group_selected_id',
   /** Token项目高度 */
   APPEARANCE_ITEM_HEIGHT = 'app_appearance_item_height',
   /** Token项目间距 */
@@ -554,6 +556,8 @@ export class AppPreference {
     [PREF_KEYS.SHOW_ADD_TOKEN_ICON_GUIDE, true],
     // 隐私政策是否已同意（默认未同意，首次启动需弹窗确认）
     [PREF_KEYS.PRIVACY_POLICY_AGREED, false],
+    // 上次显示的分组（空 = 全部令牌）
+    [PREF_KEYS.TOKEN_GROUP_SELECTED_ID, ''],
     // 主密码弃用告知已确认
     [PREF_KEYS.MASTER_KEY_DEPRECATION_ACKNOWLEDGED, false],
     // ASSET Secret 迁移已完成

@@ -2,6 +2,7 @@ import { AppStorageV2 } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
 import { KvManager } from './KvManager';
 import { TokenGroupKvBackend } from './StoragePorts';
+import { AppPreference, PREF_KEYS } from './AppPreference';
 
 export const ALL_TOKEN_GROUPS: string = '__all__';
 export const FAVORITE_TOKEN_GROUP: string = '__favorites__';
@@ -48,14 +49,48 @@ export class TokenGroupStore {
   async load(): Promise<void> {
     const groups = await this.kvBackend.getValue<TokenGroup[]>(this.key) ?? [];
     this.state.groups = groups.map(group => new TokenGroup(group.id, group.name, group.color));
+    this.restoreSelection();
     this.reconcileSelection();
   }
 
+  /**
+   * 选中分组并持久化：下次启动默认显示该分组。
+   * 调用方（令牌页）在用户切换分组时使用本方法，而不是直接改 state。
+   */
+  selectGroup(id: string): void {
+    if (this.state.selectedId === id) {
+      return;
+    }
+    this.state.selectedId = id;
+    this.persistSelection();
+  }
+
+  private persistSelection(): void {
+    AppPreference.setPreference(PREF_KEYS.TOKEN_GROUP_SELECTED_ID, this.state.selectedId);
+  }
+
+  /**
+   * 从偏好恢复上次显示的分组。
+   * 仅在存在有效持久化值时才覆盖（'' 表示「全部令牌」，与内存默认值一致）；
+   * 无持久化值时保留当前内存选择，便于测试/降级场景。
+   */
+  private restoreSelection(): void {
+    const stored = AppPreference.getPreference(PREF_KEYS.TOKEN_GROUP_SELECTED_ID);
+    if (typeof stored === 'string' && stored.length > 0) {
+      this.state.selectedId = stored;
+    }
+  }
+
   private reconcileSelection(): void {
+    const previous: string = this.state.selectedId;
     if (this.state.selectedId !== ALL_TOKEN_GROUPS && this.state.selectedId !== FAVORITE_TOKEN_GROUP &&
       this.state.selectedId !== '' &&
       !this.state.groups.some(group => group.id === this.state.selectedId)) {
       this.state.selectedId = ALL_TOKEN_GROUPS;
+    }
+    // 分组被删除等导致回落时同步持久化，避免下次启动仍然指向已删除分组
+    if (previous !== this.state.selectedId) {
+      this.persistSelection();
     }
   }
 
