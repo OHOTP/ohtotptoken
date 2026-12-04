@@ -1,7 +1,9 @@
 import { describe, it, expect } from '@ohos/hypium';
 import {
   ALL_TOKEN_GROUPS,
+  AppPreference,
   FAVORITE_TOKEN_GROUP,
+  PREF_KEYS,
   TokenGroup,
   TokenGroupKvBackend,
   TokenGroupStore,
@@ -49,6 +51,8 @@ function freshStore(kv: MemoryKv): TokenGroupStore {
   store.useKvBackendForTest(kv);
   store.state.groups = [];
   store.state.selectedId = ALL_TOKEN_GROUPS;
+  // 选中分组会持久化到偏好，重置以免用例间互相污染
+  AppPreference.setPreference(PREF_KEYS.TOKEN_GROUP_SELECTED_ID, '');
   kv.saved = null;
   return store;
 }
@@ -195,15 +199,43 @@ export default function tokenGroupStoreTest() {
       expect(store.state.groups.length).assertEqual(2);
       expect(store.state.selectedId).assertEqual(ALL_TOKEN_GROUPS);
 
-      // 选中合法分组 → 保留
-      store.state.selectedId = 'g2';
+      // 合法分组：切换并持久化后，重新 load 会恢复它
+      store.selectGroup('g2');
       await store.load();
       expect(store.state.selectedId).assertEqual('g2');
 
-      // 内置「收藏」筛选不参与自愈
-      store.state.selectedId = FAVORITE_TOKEN_GROUP;
+      // 内置「收藏」筛选同样持久化
+      store.selectGroup(FAVORITE_TOKEN_GROUP);
       await store.load();
       expect(store.state.selectedId).assertEqual(FAVORITE_TOKEN_GROUP);
+
+      // 持久化的分组已被删除 → 自愈为「全部」并同步持久化
+      store.selectGroup('g2');
+      kv.saved = [group('g1', 'A')];
+      await store.load();
+      expect(store.state.selectedId).assertEqual(ALL_TOKEN_GROUPS);
+
+      // 「未分组」用空串表示，同样需要持久化（空串不能与"未设置"混淆）
+      store.selectGroup('');
+      await store.load();
+      expect(store.state.selectedId).assertEqual('');
+    });
+
+    it('load_without_groups_keeps_saved_selection', 0, async () => {
+      const kv = new MemoryKv();
+      const store = freshStore(kv);
+      store.selectGroup('g2');
+
+      // 首次 KV 读取拿不到分组（瞬时失败/未就绪）：不得覆盖持久化值
+      kv.saved = null;
+      await store.load();
+      expect(AppPreference.getPreference(PREF_KEYS.TOKEN_GROUP_SELECTED_ID)).assertEqual('g2');
+      expect(store.state.selectedId).assertEqual(ALL_TOKEN_GROUPS);
+
+      // 分组恢复后再次加载：上次的分组随之恢复
+      kv.saved = [group('g1', 'A'), group('g2', 'B')];
+      await store.load();
+      expect(store.state.selectedId).assertEqual('g2');
     });
 
     it('token_group_color_normalizes_signed_and_rejects_invalid', 0, () => {
