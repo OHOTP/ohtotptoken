@@ -214,6 +214,28 @@ export default function tokenGroupStoreTest() {
       kv.saved = [group('g1', 'A')];
       await store.load();
       expect(store.state.selectedId).assertEqual(ALL_TOKEN_GROUPS);
+
+      // 「未分组」用空串表示，同样需要持久化（空串不能与"未设置"混淆）
+      store.selectGroup('');
+      await store.load();
+      expect(store.state.selectedId).assertEqual('');
+    });
+
+    it('load_without_groups_keeps_saved_selection', 0, async () => {
+      const kv = new MemoryKv();
+      const store = freshStore(kv);
+      store.selectGroup('g2');
+
+      // 首次 KV 读取拿不到分组（瞬时失败/未就绪）：不得覆盖持久化值
+      kv.saved = null;
+      await store.load();
+      expect(AppPreference.getPreference(PREF_KEYS.TOKEN_GROUP_SELECTED_ID)).assertEqual('g2');
+      expect(store.state.selectedId).assertEqual(ALL_TOKEN_GROUPS);
+
+      // 分组恢复后再次加载：上次的分组随之恢复
+      kv.saved = [group('g1', 'A'), group('g2', 'B')];
+      await store.load();
+      expect(store.state.selectedId).assertEqual('g2');
     });
 
     it('token_group_color_normalizes_signed_and_rejects_invalid', 0, () => {

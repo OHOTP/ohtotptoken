@@ -6,6 +6,8 @@ import { AppPreference, PREF_KEYS } from './AppPreference';
 
 export const ALL_TOKEN_GROUPS: string = '__all__';
 export const FAVORITE_TOKEN_GROUP: string = '__favorites__';
+/** 持久化「未分组」筛选的标记（内存里用空字符串表示，空串无法区分"未设置"） */
+const PERSIST_UNGROUPED: string = '__ungrouped__';
 
 // TokenGroupKvBackend 已并入 StoragePorts 端口族（Phase 2）；
 // 通过 common/Index 的 `export * from StoragePorts` 继续按原名导出。
@@ -50,7 +52,10 @@ export class TokenGroupStore {
     const groups = await this.kvBackend.getValue<TokenGroup[]>(this.key) ?? [];
     this.state.groups = groups.map(group => new TokenGroup(group.id, group.name, group.color));
     this.restoreSelection();
-    this.reconcileSelection();
+    // 启动阶段只做内存自愈，**不回写偏好**：
+    // KV 首次读取可能瞬时为空或失败，此时若把「无效选择」回写，
+    // 会把用户上次选的分组永久清掉（表现为重启后总是回到「全部令牌」）。
+    this.reconcileSelection(false);
   }
 
   /**
@@ -66,7 +71,9 @@ export class TokenGroupStore {
   }
 
   private persistSelection(): void {
-    AppPreference.setPreference(PREF_KEYS.TOKEN_GROUP_SELECTED_ID, this.state.selectedId);
+    // 「未分组」在内存里是空串，持久化时换成专用标记，避免与「未设置」混淆
+    const value: string = this.state.selectedId === '' ? PERSIST_UNGROUPED : this.state.selectedId;
+    AppPreference.setPreference(PREF_KEYS.TOKEN_GROUP_SELECTED_ID, value);
   }
 
   /**
@@ -77,20 +84,31 @@ export class TokenGroupStore {
   private restoreSelection(): void {
     const stored = AppPreference.getPreference(PREF_KEYS.TOKEN_GROUP_SELECTED_ID);
     if (typeof stored === 'string' && stored.length > 0) {
-      this.state.selectedId = stored;
+      this.state.selectedId = stored === PERSIST_UNGROUPED ? '' : stored;
     }
   }
 
-  private reconcileSelection(): void {
-    const previous: string = this.state.selectedId;
-    if (this.state.selectedId !== ALL_TOKEN_GROUPS && this.state.selectedId !== FAVORITE_TOKEN_GROUP &&
-      this.state.selectedId !== '' &&
-      !this.state.groups.some(group => group.id === this.state.selectedId)) {
-      this.state.selectedId = ALL_TOKEN_GROUPS;
+  /**
+   * 校正选中分组。
+   * @param persist 是否把校正结果回写偏好；启动加载时为 false，避免瞬时的空分组列表覆盖用户选择。
+   *                且仅在分组列表非空（确认读取成功）时才认为选择确实失效。
+   */
+  private reconcileSelection(persist: boolean = true): void {
+    const isCustomGroup: boolean = this.state.selectedId !== ALL_TOKEN_GROUPS &&
+      this.state.selectedId !== FAVORITE_TOKEN_GROUP && this.state.selectedId !== '';
+    if (!isCustomGroup) {
+      return;
     }
-    // 分组被删除等导致回落时同步持久化，避免下次启动仍然指向已删除分组
-    if (previous !== this.state.selectedId) {
-      this.persistSelection();
+    if (this.state.groups.length === 0) {
+      // 分组列表不可用（首次 KV 读取失败/尚未就绪）：只在内存回落，**不覆盖持久化值**
+      this.state.selectedId = ALL_TOKEN_GROUPS;
+      return;
+    }
+    if (!this.state.groups.some(group => group.id === this.state.selectedId)) {
+      this.state.selectedId = ALL_TOKEN_GROUPS;
+      if (persist) {
+        this.persistSelection();
+      }
     }
   }
 

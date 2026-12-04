@@ -164,4 +164,18 @@ test('selected group persists across reload and falls back when removed', async 
   await store.load();
   assert.equal(store.state.selectedId, '__all__');
   assert.equal(prefs.get('app_token_group_selected_id'), '__all__');
+
+  // 「未分组」用空串表示，需持久化为专用标记并在恢复时还原
+  store.selectGroup('');
+  assert.equal(prefs.get('app_token_group_selected_id'), '__ungrouped__');
+  await store.load();
+  assert.equal(store.state.selectedId, '');
+});
+test('load without groups keeps the saved selection', async () => {
+  const { store, prefs } = fixture();
+  store.selectGroup('g2');
+  // 首次 KV 读取拿不到分组（瞬时失败/未就绪）：不得覆盖持久化值
+  await store.load();
+  assert.equal(prefs.get('app_token_group_selected_id'), 'g2');
+  assert.equal(store.state.selectedId, '__all__');
 });
