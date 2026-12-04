@@ -78,6 +78,34 @@ export struct AboutSheet {
     { name: 'andOTP Icons', repoPath: 'andOTP/andOTP', url: EXTERNAL_URLS.OSS_ANDOTP_ICONS },
   ];
   private debug_mode_counter: number = 0;
+  private debug_mode_timer: number = -1;
+
+  /**
+   * 版本号彩蛋：连续点击 7 次开启调试模式（用于显示手表同步等隐藏功能）。
+   * 两次点击间隔超过 2 秒则重新计数。
+   */
+  private onVersionTap(): void {
+    if (this.debug_mode_is_on) {
+      return;
+    }
+    this.debug_mode_counter++;
+    if (this.debug_mode_timer !== -1) {
+      clearTimeout(this.debug_mode_timer);
+    }
+    if (this.debug_mode_counter >= 7) {
+      this.debug_mode_counter = 0;
+      this.debug_mode_timer = -1;
+      this.debug_mode_is_on = true;
+      AppPreference.setPreference(PREF_KEYS.DEBUG_MODE_ON, true);
+      this.debugModeChanged(true);
+      showSnackBar('DEBUG MODE ON', SnackBarNotifyType.INFO);
+      return;
+    }
+    this.debug_mode_timer = setTimeout(() => {
+      this.debug_mode_counter = 0;
+      this.debug_mode_timer = -1;
+    }, 2000);
+  }
 
   aboutToAppear(): void {
     let bundleInfo = AppStorage.get<bundleManager.BundleInfo>("BundleInfo");
@@ -117,21 +145,7 @@ export struct AboutSheet {
                 .fontSize($r('sys.float.ohos_id_text_size_body2'))
                 .fontColor($r('sys.color.ohos_id_color_text_secondary'))
                 .onClick(() => {
-                  if (!this.debug_mode_is_on) {
-                    setTimeout(() => {
-                      this.debug_mode_counter = 0;
-                    }, 2000);
-                    if (this.debug_mode_counter > 7) {
-                      this.window.uiContext?.animateTo({ curve: curves.springMotion() }, () => {
-                        this.debug_mode_is_on = true;
-                        AppPreference.setPreference(PREF_KEYS.DEBUG_MODE_ON, true);
-                        this.debugModeChanged(true);
-                        showSnackBar('DEBUG MODE ON', SnackBarNotifyType.INFO);
-                      })
-
-                    }
-                    this.debug_mode_counter++;
-                  }
+                  this.onVersionTap();
                 })
             }
             .width('100%')
