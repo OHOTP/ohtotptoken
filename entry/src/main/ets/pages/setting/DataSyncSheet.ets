@@ -23,12 +23,15 @@ export struct DataSyncSheet {
   @Require @Param scrollEffectType: ScrollEffectType = ScrollEffectType.IMMERSIVE_GRADIENT_BLUR;
   @Param embedded: boolean = false;
   @Local RdbSyncEnable: SettingValue = false;
+  /** 调试模式：仅在此模式下展示手表同步（P2P / BLE）入口 */
+  @Local debugModeIsOn: boolean = false;
   @Local window: AppWindowInfo = AppStorageV2.connect(AppWindowInfo) as AppWindowInfo;
   private sheetScroller: Scroller = new Scroller();
   private appCtx = AppStorage.get<common.UIAbilityContext>('appContext') as common.UIAbilityContext;
 
   aboutToAppear(): void {
     this.RdbSyncEnable = AppPreference.getPreference(PREF_KEYS.DB_RDS_SYNC_ENABLE);
+    this.debugModeIsOn = AppPreference.getPreference(PREF_KEYS.DEBUG_MODE_ON) === true;
     this.appCtx.eventHub.on(EVENT_NAMES.DATASYNC_PERMISSIONS_UPDATE, this.updateDATASYNCPermissions);
   }
 
@@ -85,27 +88,31 @@ export struct DataSyncSheet {
                     this.pageInfos.pushPathByName(ROUTE_NAMES.ShowDataSyncDetailsPage, null);
                   }, 1000))
 
-                SubItemDivider({ insetLeft: 46 })
+                // 手表同步（P2P / BLE）默认隐藏：仅在调试模式（关于页版本号连点 7 次）下展示。
+                // 该能力依赖 Wear Engine 深度权限，暂未通过审核，避免普通用户触达。
+                if (this.debugModeIsOn) {
+                  SubItemDivider({ insetLeft: 46 })
 
-                // 手表同步(P2P): 经 Wear Engine 应用间消息下发令牌(独立子页面, 经本 Sheet 内嵌导航栈 push)
-                SubItemButton({
-                  symbol: $r('sys.symbol.transfer'),
-                  text: $r('app.string.setting_watch_sync')
-                })
-                  .onClick(throttle((event) => {
-                    this.pageInfos.pushPathByName(ROUTE_NAMES.WatchSyncPage, null);
-                  }, 1000))
+                  // 手表同步(P2P): 经 Wear Engine 应用间消息下发令牌(独立子页面, 经本 Sheet 内嵌导航栈 push)
+                  SubItemButton({
+                    symbol: $r('sys.symbol.transfer'),
+                    text: $r('app.string.setting_watch_sync')
+                  })
+                    .onClick(throttle((event) => {
+                      this.pageInfos.pushPathByName(ROUTE_NAMES.WatchSyncPage, null);
+                    }, 1000))
 
-                SubItemDivider()
+                  SubItemDivider()
 
-                // 手表同步(BLE): 经 BLE GATT 通道下发令牌(独立子页面, 与 P2P 页互不依赖)
-                SubItemButton({
-                  symbol: $r('sys.symbol.transfer'),
-                  text: $r('app.string.setting_watch_sync_ble')
-                })
-                  .onClick(throttle((event) => {
-                    this.pageInfos.pushPathByName(ROUTE_NAMES.BleWatchSyncPage, null);
-                  }, 1000))
+                  // 手表同步(BLE): 经 BLE GATT 通道下发令牌(独立子页面, 与 P2P 页互不依赖)
+                  SubItemButton({
+                    symbol: $r('sys.symbol.transfer'),
+                    text: $r('app.string.setting_watch_sync_ble')
+                  })
+                    .onClick(throttle((event) => {
+                      this.pageInfos.pushPathByName(ROUTE_NAMES.BleWatchSyncPage, null);
+                    }, 1000))
+                }
               }
             }
             .padding({ left: SETTING_PAGE_INSET, right: SETTING_PAGE_INSET })
