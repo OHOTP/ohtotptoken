@@ -5,6 +5,7 @@ import { TokenStore } from 'common';
 import { GenericDataSource } from 'common';
 import { TokenCardStore, CardConfig } from 'common';
 import { formProvider, formBindingData } from '@kit.FormKit';
+import { ConfigurationConstant } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppStorageV2 } from '@kit.ArkUI';
@@ -64,7 +65,8 @@ export struct TokenCardConfigPage {
     }
     try {
       const cardStore = TokenCardStore.getInstance();
-      const formData = await cardStore.generateCardData(this.formId, config);
+      const darkMode = this.window.ColorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      const formData = await cardStore.generateCardData(this.formId, darkMode, config);
       const bindingData = formBindingData.createFormBindingData(formData);
       await formProvider.updateForm(this.formId, bindingData);
       hilog.info(0, 'TokenCardConfig', `refreshCardNow success, formId: ${this.formId}`);
@@ -252,7 +254,8 @@ export struct TokenCardConfigPage {
     }
 
     try {
-      const formData = await cardStore.generateCardData(this.formId, cardConfig);
+      const darkMode = this.window.ColorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      const formData = await cardStore.generateCardData(this.formId, darkMode, cardConfig);
       hilog.info(0, 'TokenCardConfig', `formData: ${JSON.stringify(formData)}`);
       const formBindingDataObj = formBindingData.createFormBindingData(formData);
       await formProvider.updateForm(this.formId, formBindingDataObj);

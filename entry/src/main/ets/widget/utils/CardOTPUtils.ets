@@ -64,6 +64,23 @@ function maskedCode(digits: number, tokenType: string): string {
   return '-'.repeat(length);
 }
 
+export interface CardOTPSnapshot {
+  code: string;
+  remaining: number;
+}
+
+export function captureCardOTP(secret: string, algorithm: string, digits: number, period: number,
+  tokenType: string, counter: number, timestamp: number = Math.floor(Date.now() / 1000)): CardOTPSnapshot {
+  if (secret === '') {
+    return { code: '', remaining: -1 };
+  }
+  const safePeriod = period > 0 ? period : 30;
+  return {
+    code: generateCardOTP(secret, algorithm, digits, safePeriod, tokenType, counter, timestamp),
+    remaining: tokenType === '2' ? -1 : safePeriod - timestamp % safePeriod,
+  };
+}
+
 export function generateCardOTP(
   secret: string,
   algorithm: string,
@@ -71,6 +88,7 @@ export function generateCardOTP(
   period: number,
   tokenType: string = '0',
   counter: number = -1,
+  timestamp: number = Math.floor(Date.now() / 1000),
 ): string {
   const key = base32Decode(secret);
   const safePeriod: number = period > 0 ? period : 30;
@@ -80,7 +98,6 @@ export function generateCardOTP(
   if (tokenType === '2' && counter >= 0) {
     msg = counterToBytes64(counter);
   } else {
-    const timestamp = Math.floor(Date.now() / 1000);
     msg = counterToBytes64(Math.floor(timestamp / safePeriod));
   }
 

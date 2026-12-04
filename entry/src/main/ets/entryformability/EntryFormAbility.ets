@@ -1,5 +1,5 @@
 import { formBindingData, FormExtensionAbility, formInfo, formProvider } from '@kit.FormKit';
-import { Want } from '@kit.AbilityKit';
+import { ConfigurationConstant, Want } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { emptyCardData, TokenCardStore, CardConfig } from 'common';
@@ -44,7 +44,8 @@ export default class EntryFormAbility extends FormExtensionAbility {
     // FormAgent 进程中 KV 数据库未初始化，需要先用 ExtensionContext 初始化
     KvManager.getInstance().initKvManagerForBackup(this.context).then(() => {
       const cardStore = TokenCardStore.getInstance();
-      cardStore.generateCardData(formId).then((formData: Record<string, Object>) => {
+      const darkMode = this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      cardStore.generateCardData(formId, darkMode).then((formData: Record<string, Object>) => {
         let formInfoData = formBindingData.createFormBindingData(formData);
         formProvider.updateForm(formId, formInfoData).then(() => {
           hilog.info(DOMAIN, TAG, 'updateForm success.');

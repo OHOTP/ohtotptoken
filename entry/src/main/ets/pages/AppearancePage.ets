@@ -15,8 +15,10 @@ import { SubItemColor } from '../components/SubItemColor';
 import { SubItemSlider } from '../components/SubItemSlider';
 import { SubItemButton } from '../components/SubItemButton';
 import { SubItemEnumSelect } from '../components/SubItemEnumSelect';
-import { AppWindowInfo } from 'common';
-import { common } from '@kit.AbilityKit';
+import { AppWindowInfo, TokenCardStore } from 'common';
+import { common, ConfigurationConstant } from '@kit.AbilityKit';
+import { formBindingData, formProvider } from '@kit.FormKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { hdsMaterial, HdsNavDestination, HdsNavDestinationTitleMode, ScrollEffectType } from '@kit.UIDesignKit';
 import { CommonConstants } from 'common';
 import { SETTING_PAGE_INSET } from '../components/SettingStyle';
@@ -34,6 +36,7 @@ export struct AppearancePage {
   // 使用 AppStorage 获取 context，避免在字段初始化阶段调用 getUIContext()（此时 build() 尚未执行）
   private context: common.UIAbilityContext = AppStorage.get('appContext') as common.UIAbilityContext;
   private scroller: Scroller = new Scroller();
+  private cardAppearanceChanged: boolean = false;
 
   // [性能优化] 本页不再无条件自建 1s 计时器。
   // 首页 Index 持有全局唯一时间计时器，每秒经 eventHub 广播 TIMESTAMP_CHANGED，
@@ -83,6 +86,20 @@ export struct AppearancePage {
       clearInterval(this.timestampIntervalId);
       this.timestampIntervalId = -1;
     }
+    if (this.cardAppearanceChanged) {
+      this.refreshCardAppearance().catch(() => {
+        hilog.warn(0xFF00, 'AppearancePage', 'Failed to refresh desktop card appearance');
+      });
+    }
+  }
+
+  private async refreshCardAppearance(): Promise<void> {
+    const cardStore = TokenCardStore.getInstance();
+    const formIds = await cardStore.getCardConfigList();
+    const darkMode = this.window.ColorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    const data = await cardStore.generateCardAppearanceData(darkMode, false);
+    const bindingData = formBindingData.createFormBindingData(data);
+    await Promise.all(formIds.map((formId: string): Promise<void> => formProvider.updateForm(formId, bindingData)));
   }
 
   build() {
@@ -191,6 +208,7 @@ export struct AppearancePage {
                   onChange: (index, value) => {
                     AppPreference.setPreference(PREF_KEYS.APPEARANCE_TOKEN_COUNTER_NEXT_MARGIN, value);
                     this.token_preference.app_appearance_token_counter_next_margin = value;
+                    this.cardAppearanceChanged = true;
                   }
                 })
               }
@@ -519,21 +537,25 @@ export struct AppearancePage {
                       case 2: {
                         AppPreference.setPreference(PREF_KEYS.APPEARANCE_TOKEN_COLOR, value);
                         this.token_preference.app_appearance_token_color = value;
+                        this.cardAppearanceChanged = true;
                         break;
                       }
                       case 3: {
                         AppPreference.setPreference(PREF_KEYS.APPEARANCE_TOKEN_NEXT_COLOR, value);
                         this.token_preference.app_appearance_token_next_color = value;
+                        this.cardAppearanceChanged = true;
                         break;
                       }
                       case 4: {
                         AppPreference.setPreference(PREF_KEYS.APPEARANCE_TOKEN_COLOR_DARK, value);
                         this.token_preference.app_appearance_token_color_dark = value;
+                        this.cardAppearanceChanged = true;
                         break;
                       }
                       case 5: {
                         AppPreference.setPreference(PREF_KEYS.APPEARANCE_TOKEN_NEXT_COLOR_DARK, value);
                         this.token_preference.app_appearance_token_next_color_dark = value;
+                        this.cardAppearanceChanged = true;
                         break;
                       }
                       case 6: {
