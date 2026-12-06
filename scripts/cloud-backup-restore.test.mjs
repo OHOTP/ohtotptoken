@@ -374,7 +374,7 @@ test('a throwing list-refresh notification never rewrites the restore result', a
   assert.ok(hasEvent(fixture, 'RESTORE_END', 'OK'));
   privateDiagnostics(fixture);
 
-  // 写入失败叠加通知抛错：结论仍是写入失败，不被通知异常顶替。
+  // 写入失败叠加通知抛错：结论仍是写入失败。
   const failing = setup();
   failing.put(await failing.encrypted());
   failing.deps.tokens.notifyChanged = () => { throw nativeError(); };

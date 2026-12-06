@@ -773,7 +773,7 @@ export class CloudBackupManager {
         // 单条 upsert 对未改分组的令牌只发精准刷新事件，首页不重载；卸载重装后恢复会一直空白到下次进入页面。
         // 通知必须在写入阶段结束后发；中途失败时已写入的令牌同样要显示。
         if (payload.tokens.length > 0) {
-          // 刷新通知只是提示：抛错不得把已落库的恢复改写成失败，也不得顶替真实的写入失败原因。
+          // 刷新通知只是提示：抛错不得把已落库的恢复改写成失败。
           try {
             this.tokenPort.notifyChanged();
           } catch (_) {}

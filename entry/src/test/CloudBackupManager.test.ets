@@ -1949,7 +1949,7 @@ export default function cloudBackupManagerTest() {
     });
 
     it('restore_result_survives_a_throwing_list_refresh_notification', 0, async () => {
-      // 刷新通知只是提示：抛错不得把已落库的恢复改写成失败，也不得顶替真实的写入失败原因。
+      // 刷新通知只是提示：抛错不得把已落库的恢复改写成失败；写入失败叠加通知抛错时结论仍是写入失败。
       const rig = freshRig();
       rig.tokens.failNotify = true;
       const tokens = ['a', 'b'].map((id: string): string => JSON.stringify(makeToken(id, `${id}-secret`))).join(',');

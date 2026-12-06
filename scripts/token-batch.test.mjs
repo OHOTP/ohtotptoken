@@ -501,10 +501,11 @@ test('single updates appending ungrouped tokens never publish TOKEN_CHANGED; gro
 // The vm returns no completion value for a bare declaration, so the binding is evaluated explicitly at the end.
 function etsSlice(file, from, to, name, globals) {
   const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-  const start = text.search(from);
+  const start = from instanceof RegExp ? text.search(from) : text.indexOf(from);
   assert.ok(start >= 0, `not found in ${file}: ${from}`);
-  const header = from instanceof RegExp ? `function ${name}(` : from;
-  const code = stripTypeScriptTypes(text.slice(start, text.indexOf(to, start) + to.length).replace(from, header));
+  const slice = text.slice(start, text.indexOf(to, start) + to.length);
+  // A method is exposed as a plain function; a class keeps its own header.
+  const code = stripTypeScriptTypes(from instanceof RegExp ? slice.replace(from, `function ${name}(`) : slice);
   return runInNewContext(`${code}\n${name};`, globals);
 }
 
@@ -520,20 +521,35 @@ test('restore close-out reaches the home list through the production token port 
   const dataSource = { totalCount: () => rows.length, getData: i => rows[i], updateData: next => { rows = next; },
     findIndex: pred => rows.findIndex(pred), updateItem: (i, vm) => { rows[i] = vm; } };
   // Deliver what the store published, the way Index.ets / TokenListPage.ets subscribe to it.
+  // Anything other than a precise refresh must fail here instead of being dropped silently.
   const deliver = () => {
     for (const [name, token] of f.events.splice(0)) {
-      if (name === 'single') handleTokenSingleUpdated.call({ dataSource }, token);
+      assert.equal(name, 'single');
+      handleTokenSingleUpdated.call({ dataSource }, token);
     }
   };
 
   const port = new TokenStoreAdapter();
   for (const id of ['restored-0', 'restored-1', 'restored-2']) await port.updateToken(f.make(id));
+  assert.deepEqual(f.events.map(e => e[0]), ['single', 'single', 'single'], 'the write phase publishes precise refreshes only');
   deliver();
   assert.equal(f.persisted().length, 3);
   assert.equal(rows.length, 0, 'precise refresh only patches existing rows, so the home list stays empty');
   port.notifyChanged();
-  assert.deepEqual(f.events.map(e => e[0]), ['changed'], 'the one event Index.onTokenChanged reloads the list on');
-  assert.equal((await port.getTokens()).length, 3);
+  assert.deepEqual(f.events.splice(0).map(e => e[0]), ['changed'], 'the one event Index.onTokenChanged reloads the list on');
+  // What Index.onTokenChanged -> TokenListPage.onTokensChange then shows.
+  rows = (await port.getTokens()).map(token => new f.TokenConfigVM(token));
+  assert.equal(rows.length, 3);
+
+  // Positive control for the handler used above: a precise refresh replaces the content of a row that does exist.
+  const firstKey = rows[0].objid;
+  const renamed = f.make('restored-0');
+  renamed.TokenName = 'Renamed';
+  await port.updateToken(renamed);
+  deliver();
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].config.TokenName, 'Renamed');
+  assert.notEqual(rows[0].objid, firstKey, 'the patched row gets a new LazyForEach key');
 });
 
 test('second put/delete chunk failure rolls back all earlier chunks', async () => {
