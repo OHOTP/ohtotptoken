@@ -480,6 +480,62 @@ test('single update retains precise event, favorite/deletion delegate to atomic 
   assert.equal(f.persisted().length, 1);
 });
 
+test('single updates appending ungrouped tokens never publish TOKEN_CHANGED; grouped appends do; sortTokens is the explicit list refresh', async () => {
+  // CloudBackupManager.restoreRecord upserts restored tokens one by one, then closes out with sortTokens().
+  // Without that close-out, restoring an ungrouped backup onto an empty store leaves the home list empty until the next page show.
+  const f = await fixture(0);
+  for (const id of ['restored-0', 'restored-1']) await f.store.updateToken(f.make(id));
+  assert.equal(f.persisted().length, 2);
+  assert.deepEqual(f.events.map(e => e[0]), ['single', 'single']);
+  // A grouped append changes the token's group ('' -> 'work'), so it also publishes TOKEN_CHANGED.
+  // That is why backups whose tokens carry groups never showed the blank home page.
+  const grouped = f.make('grouped-0');
+  grouped.TokenGroupId = 'work';
+  await f.store.updateToken(grouped);
+  assert.deepEqual(f.events.map(e => e[0]), ['single', 'single', 'single', 'changed']);
+  f.store.sortTokens();
+  assert.deepEqual(f.events.map(e => e[0]), ['single', 'single', 'single', 'changed', 'changed']);
+});
+
+// Slice one production method/class out of its source so it can run against the real TokenStore in this context.
+// The vm returns no completion value for a bare declaration, so the binding is evaluated explicitly at the end.
+function etsSlice(file, from, to, name, globals) {
+  const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+  const start = text.search(from);
+  assert.ok(start >= 0, `not found in ${file}: ${from}`);
+  const header = from instanceof RegExp ? `function ${name}(` : from;
+  const code = stripTypeScriptTypes(text.slice(start, text.indexOf(to, start) + to.length).replace(from, header));
+  return runInNewContext(`${code}\n${name};`, globals);
+}
+
+test('restore close-out reaches the home list through the production token port adapter', async () => {
+  // Production pieces only: TokenStore + TokenStoreAdapter (CloudBackupManager.ets) + the row handler
+  // TokenListPage subscribes to TOKEN_SINGLE_UPDATED. restoreRecord upserts through the adapter, then calls notifyChanged().
+  const f = await fixture(0);
+  const TokenStoreAdapter = etsSlice('common/src/main/ets/utils/CloudBackupManager.ets',
+    'class TokenStoreAdapter', '\n}', 'TokenStoreAdapter', { TokenStore: f.TokenStore });
+  const handleTokenSingleUpdated = etsSlice('entry/src/main/ets/pages/TokenListPage.ets',
+    /^  private handleTokenSingleUpdated\(/m, '\n  }', 'handleTokenSingleUpdated', { TokenConfigVM: f.TokenConfigVM });
+  let rows = [];
+  const dataSource = { totalCount: () => rows.length, getData: i => rows[i], updateData: next => { rows = next; },
+    findIndex: pred => rows.findIndex(pred), updateItem: (i, vm) => { rows[i] = vm; } };
+  // Deliver what the store published, the way Index.ets / TokenListPage.ets subscribe to it.
+  const deliver = () => {
+    for (const [name, token] of f.events.splice(0)) {
+      if (name === 'single') handleTokenSingleUpdated.call({ dataSource }, token);
+    }
+  };
+
+  const port = new TokenStoreAdapter();
+  for (const id of ['restored-0', 'restored-1', 'restored-2']) await port.updateToken(f.make(id));
+  deliver();
+  assert.equal(f.persisted().length, 3);
+  assert.equal(rows.length, 0, 'precise refresh only patches existing rows, so the home list stays empty');
+  port.notifyChanged();
+  assert.deepEqual(f.events.map(e => e[0]), ['changed'], 'the one event Index.onTokenChanged reloads the list on');
+  assert.equal((await port.getTokens()).length, 3);
+});
+
 test('second put/delete chunk failure rolls back all earlier chunks', async () => {
   const f = await fixture(257);
   const before = f.persisted();

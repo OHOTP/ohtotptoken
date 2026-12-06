@@ -49,6 +49,8 @@ export interface CloudBackupDevicePort {
 export interface CloudBackupTokenPort {
   getTokens(): Promise<TokenConfig[]>;
   updateToken(token: TokenConfig): Promise<void>;
+  /** 逐条写入结束后发布 TOKEN_CHANGED；单条 upsert 新增未分组令牌时不发该事件，列表页不会自行重载。 */
+  notifyChanged(): void;
 }
 
 export interface CloudBackupGroupPort {
@@ -96,6 +98,8 @@ class DeviceInfoAdapter implements CloudBackupDevicePort {
 class TokenStoreAdapter implements CloudBackupTokenPort {
   getTokens(): Promise<TokenConfig[]> { return TokenStore.getInstance().getTokens(); }
   updateToken(token: TokenConfig): Promise<void> { return TokenStore.getInstance().updateToken(token); }
+  // sortTokens() 末尾发布 TOKEN_CHANGED，与手表同步 saveTokensBatch 的收口方式一致。
+  notifyChanged(): void { TokenStore.getInstance().sortTokens(); }
 }
 
 class TokenGroupStoreAdapter implements CloudBackupGroupPort {
@@ -763,7 +767,18 @@ export class CloudBackupManager {
     try {
       if (payload.groups !== undefined) await this.groupPort.merge(payload.groups);
       if (payload.enabledPacks.length > 0) AppPreference.saveEnabledPacks(payload.enabledPacks);
-      for (const token of payload.tokens) await this.tokenPort.updateToken(token);
+      try {
+        for (const token of payload.tokens) await this.tokenPort.updateToken(token);
+      } finally {
+        // 单条 upsert 对未改分组的令牌只发精准刷新事件，首页不重载；卸载重装后恢复会一直空白到下次进入页面。
+        // 通知必须在写入阶段结束后发；中途失败时已写入的令牌同样要显示。
+        if (payload.tokens.length > 0) {
+          // 刷新通知只是提示：抛错不得把已落库的恢复改写成失败，也不得顶替真实的写入失败原因。
+          try {
+            this.tokenPort.notifyChanged();
+          } catch (_) {}
+        }
+      }
       const result = new CloudBackupActionResult();
       result.success = true;
       result.localComplete = true;

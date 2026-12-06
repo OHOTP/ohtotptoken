@@ -166,6 +166,11 @@ class FakeTokens implements CloudBackupTokenPort {
   readCalls: number = 0;
   /** 快照读取失败（模拟 TokenStore/RDB 拒绝），不得向用户抛未处理异常。 */
   failGet: boolean = false;
+  /** 列表刷新通知次数，及每次通知时已尝试的写入次数（通知必须发生在写入阶段之后）。 */
+  notifyCalls: number = 0;
+  notifySeenAttempts: number[] = [];
+  /** 列表刷新通知抛错（模拟事件总线异常），不得改写恢复结果。 */
+  failNotify: boolean = false;
 
   getTokens(): Promise<TokenConfig[]> {
     this.readCalls++;
@@ -179,6 +184,14 @@ class FakeTokens implements CloudBackupTokenPort {
     if (attempt === this.failUpdateAt) return Promise.reject(new Error('token write unavailable'));
     this.updated.push(token);
     return Promise.resolve();
+  }
+
+  notifyChanged(): void {
+    this.notifyCalls++;
+    this.notifySeenAttempts.push(this.updateAttempts.length);
+    if (this.failNotify) {
+      throw new Error('list refresh unavailable');
+    }
   }
 }
 
@@ -459,6 +472,7 @@ async function assertInvalidRestoreHasNoSideEffects(payload: string): Promise<vo
   expect(result.syncStartAccepted).assertFalse();
   expect(rig.tokens.updateAttempts.length).assertEqual(0);
   expect(rig.tokens.updated.length).assertEqual(0);
+  expect(rig.tokens.notifyCalls).assertEqual(0);
   expect(rig.tokens.list.length).assertEqual(1);
   expect(rig.tokens.list[0].TokenUUID).assertEqual('existing-local');
   expect(rig.groups.mergeCalls).assertEqual(0);
@@ -818,6 +832,7 @@ export default function cloudBackupManagerTest() {
       const result = await CloudBackupManager.getInstance().restoreFromCloud();
       expect(result).assertFalse();
       expect(rig.tokens.updated.length).assertEqual(0);
+      expect(rig.tokens.notifyCalls).assertEqual(0);
     });
 
     it('restore_new_payload_restores_tokens_groups_and_packs', 0, async () => {
@@ -834,6 +849,8 @@ export default function cloudBackupManagerTest() {
       expect(rig.tokens.updated.length).assertEqual(1);
       expect(rig.tokens.updated[0].TokenUUID).assertEqual('u1');
       expect(rig.tokens.updated[0].TokenSecret).assertEqual('restored_secret');
+      expect(rig.tokens.notifyCalls).assertEqual(1);
+      expect(rig.tokens.notifySeenAttempts[0]).assertEqual(1);
       expect(rig.groups.mergedGroups !== null && rig.groups.mergedGroups!.length === 1).assertTrue();
     });
 
@@ -845,6 +862,7 @@ export default function cloudBackupManagerTest() {
       expect(result.success).assertTrue();
       expect(result.restoredCount).assertEqual(0);
       expect(rig.tokens.updated.length).assertEqual(0);
+      expect(rig.tokens.notifyCalls).assertEqual(0);
     });
 
     it('restore_legacy_array_payload_skips_group_merge', 0, async () => {
@@ -857,6 +875,7 @@ export default function cloudBackupManagerTest() {
       expect(rig.tokens.updated.length).assertEqual(1);
       expect(rig.tokens.updated[0].TokenUUID).assertEqual('legacy');
       expect(rig.groups.mergedGroups).assertNull();
+      expect(rig.tokens.notifyCalls).assertEqual(1);
     });
 
     it('restore_cloud_only_file_location2_still_restores', 0, async () => {
@@ -1889,6 +1908,9 @@ export default function cloudBackupManagerTest() {
         expect(rig.tokens.updated.length).assertEqual(1);
         expect(rig.tokens.updated[0].TokenUUID).assertEqual('first');
         expect(rig.tokens.updated[0].TokenSecret).assertEqual('first-secret');
+        // 已入库的第一条必须立即显示：写入阶段结束后仍通知一次。
+        expect(rig.tokens.notifyCalls).assertEqual(1);
+        expect(rig.tokens.notifySeenAttempts[0]).assertEqual(2);
         expect(rig.groups.mergeCalls).assertEqual(legacy ? 0 : 1);
         if (legacy) expect(rig.groups.mergedGroups).assertNull();
         else expect(rig.groups.mergedGroups![0].id).assertEqual('g1');
@@ -1901,6 +1923,52 @@ export default function cloudBackupManagerTest() {
         expect(rig.sync.startCalls).assertEqual(0);
         expect(manager.isBusy()).assertFalse();
       }
+    });
+
+    it('restore_notifies_list_refresh_once_after_the_write_phase', 0, async () => {
+      // 单条 upsert 新增未分组令牌时首页不会重载（卸载重装后恢复一直空白到再次进入页面），依赖这一次收口通知。
+      const rig = freshRig();
+      const tokens = ['a', 'b', 'c'].map((id: string): string => JSON.stringify(makeToken(id, `${id}-secret`))).join(',');
+      await seedBackup(rig, 114, `{"tokens":[${tokens}]}`, 'odid-A');
+      const result = await CloudBackupManager.getInstance().restoreFromBackupRecordResult('otp_backup_114.enc');
+      expect(result.success).assertTrue();
+      expect(rig.tokens.updated.length).assertEqual(3);
+      expect(rig.tokens.notifyCalls).assertEqual(1);
+      expect(rig.tokens.notifySeenAttempts[0]).assertEqual(3);
+
+      // 首条写入即失败也要通知：KV 提交后的密钥写入抛错时内存快照已经变化。
+      const failing = freshRig();
+      failing.tokens.failUpdateAt = 0;
+      await seedBackup(failing, 115, `{"tokens":[${tokens}]}`, 'odid-A');
+      const failed = await CloudBackupManager.getInstance().restoreFromBackupRecordResult('otp_backup_115.enc');
+      expect(failed.success).assertFalse();
+      expect(failed.reason).assertEqual(CloudBackupFailureReason.WRITE_FAILED);
+      expect(failing.tokens.updated.length).assertEqual(0);
+      expect(failing.tokens.notifyCalls).assertEqual(1);
+      expect(failing.tokens.notifySeenAttempts[0]).assertEqual(1);
+    });
+
+    it('restore_result_survives_a_throwing_list_refresh_notification', 0, async () => {
+      // 刷新通知只是提示：抛错不得把已落库的恢复改写成失败，也不得顶替真实的写入失败原因。
+      const rig = freshRig();
+      rig.tokens.failNotify = true;
+      const tokens = ['a', 'b'].map((id: string): string => JSON.stringify(makeToken(id, `${id}-secret`))).join(',');
+      await seedBackup(rig, 116, `{"tokens":[${tokens}]}`, 'odid-A');
+      const success = await CloudBackupManager.getInstance().restoreFromBackupRecordResult('otp_backup_116.enc');
+      expect(success.success).assertTrue();
+      expect(success.partialFailure).assertFalse();
+      expect(success.restoredCount).assertEqual(2);
+      expect(rig.tokens.updated.length).assertEqual(2);
+
+      const failing = freshRig();
+      failing.tokens.failUpdateAt = 1;
+      failing.tokens.failNotify = true;
+      await seedBackup(failing, 117, `{"tokens":[${tokens}]}`, 'odid-A');
+      const failed = await CloudBackupManager.getInstance().restoreFromBackupRecordResult('otp_backup_117.enc');
+      expect(failed.success).assertFalse();
+      expect(failed.reason).assertEqual(CloudBackupFailureReason.WRITE_FAILED);
+      expect(failed.partialFailure).assertTrue();
+      expect(failing.tokens.notifyCalls).assertEqual(1);
     });
 
     it('partial_write_and_close_failures_cleanup_owned_stage_without_touching_history', 0, async () => {

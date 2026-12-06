@@ -81,7 +81,7 @@ function oldBackup(text, version = 2, mode = 1, omitIdentity = false) {
 
 export function setup() {
   const files = new Map(), lines = [], contexts = [], preferences = new Map();
-  const captures = { tokens: [], attempts: 0, groups: [], packs: [], sync: 0, icons: 0,
+  const captures = { tokens: [], attempts: 0, notifications: 0, notifyAfterAttempts: [], groups: [], packs: [], sync: 0, icons: 0,
     reads: 0, stats: 0, lists: 0, writes: 0, publishes: 0, deletes: 0 };
   const behavior = { failWrite: false, failRead: false, corruptRead: false, failPublish: false,
     failDelete: false, failSync: false, failTokenAt: -1, cleanup: false,
@@ -152,7 +152,9 @@ export function setup() {
     tokens: { getTokens: async () => [], updateToken: async value => {
       if (captures.attempts++ === behavior.failTokenAt) throw nativeError();
       captures.tokens.push(value);
-    } },
+    },
+    // 列表刷新通知：记录次数及通知时已尝试的写入次数（通知必须发生在写入阶段之后）。
+    notifyChanged: () => { captures.notifications++; captures.notifyAfterAttempts.push(captures.attempts); } },
     groups: { currentGroups: () => [], merge: async groups => captures.groups.push(groups) },
     icons: { backupIconPacks: async () => { captures.icons++; return true; }, clearCloudBackup: async () => true },
     sync: { start: async () => { captures.sync++; if (behavior.failSync) throw nativeError(); } },
@@ -178,6 +180,7 @@ function hasEvent(fixture, stage, result, reason) {
 }
 function noMutation(fixture) {
   assert.equal(fixture.captures.attempts, 0);
+  assert.equal(fixture.captures.notifications, 0);
   for (const field of ['tokens', 'groups', 'packs']) assert.equal(fixture.captures[field].length, 0);
   for (const field of ['writes', 'publishes', 'deletes', 'sync', 'icons']) assert.equal(fixture.captures[field], 0);
   assert.equal(fixture.manager.isBusy(), false);
@@ -201,6 +204,9 @@ test('current production crypto and manager restore real AES data and share one 
   assert.equal(fixture.captures.tokens.length, 4);
   assert.equal(fixture.captures.groups.length, 1);
   assert.equal(fixture.captures.packs.length, 1);
+  // 逐条 upsert 新增令牌不会重载首页列表，恢复成功必须在全部写入后通知一次。
+  assert.equal(fixture.captures.notifications, 1);
+  assert.deepEqual(fixture.captures.notifyAfterAttempts, [4]);
   for (const stage of ['RESTORE_DECRYPT', 'RESTORE_VALIDATE', 'RESTORE_END']) assert.ok(hasEvent(fixture, stage, 'OK'));
   assert.ok(hasEvent(fixture, 'RESTORE_BEGIN', 'BEGIN'));
   sameOperation(fixture);
@@ -347,9 +353,37 @@ test('a real write failure after validation remains WRITE_FAILED and partial, no
   assert.equal(fixture.captures.attempts, 2);
   assert.equal(fixture.captures.tokens.length, 1);
   assert.equal(fixture.captures.groups.length, 1);
+  // 已写入的一条必须立即显示：部分失败同样通知一次。
+  assert.equal(fixture.captures.notifications, 1);
+  assert.deepEqual(fixture.captures.notifyAfterAttempts, [2]);
   assert.ok(hasEvent(fixture, 'RESTORE_VALIDATE', 'OK'));
   assert.ok(hasEvent(fixture, 'RESTORE_END', 'FAIL', 'IO_ERROR'));
   privateDiagnostics(fixture);
+});
+
+test('a throwing list-refresh notification never rewrites the restore result', async () => {
+  // 刷新通知只是提示：抛错不得把已落库的恢复改写成失败，原始异常也不得进入诊断输出。
+  const fixture = setup();
+  fixture.put(await fixture.encrypted());
+  fixture.deps.tokens.notifyChanged = () => { throw nativeError(); };
+  const result = await fixture.restore();
+  assert.equal(result.success, true);
+  assert.equal(result.partialFailure, false);
+  assert.equal(result.restoredCount, 4);
+  assert.equal(fixture.captures.tokens.length, 4);
+  assert.ok(hasEvent(fixture, 'RESTORE_END', 'OK'));
+  privateDiagnostics(fixture);
+
+  // 写入失败叠加通知抛错：结论仍是写入失败，不被通知异常顶替。
+  const failing = setup();
+  failing.put(await failing.encrypted());
+  failing.deps.tokens.notifyChanged = () => { throw nativeError(); };
+  failing.behavior.failTokenAt = 1;
+  const failed = await failing.restore();
+  assert.equal(failed.reason, 'WRITE_FAILED');
+  assert.equal(failed.partialFailure, true);
+  assert.equal(failing.captures.tokens.length, 1);
+  privateDiagnostics(failing);
 });
 
 test('runAction, history and presence readiness refusals always emit their terminal reason', async () => {
