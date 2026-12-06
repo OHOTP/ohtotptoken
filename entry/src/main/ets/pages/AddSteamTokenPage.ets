@@ -1,8 +1,9 @@
 import { MaterialTheme } from '../components/MaterialTheme';
 import { TokenGroupSelect } from '../components/TokenGroupSelect';
-import { AppWindowInfo, EVENT_NAMES, maFile, otpType, readFileContent, ROUTE_NAMES, ScanBarCode,
-  showSelectFilePicker, showSnackBar, SnackBarNotifyType, steamAuthCanRevoke,
-  steamAuthHasConfirmationCredentials, SteamAuth, TokenConfig, TokenStore } from 'common';
+import { AppWindowInfo, buildSteamMaFileJson, canExportSteamMaFile, EVENT_NAMES, LocalBackupFileIo, maFile,
+  otpType, readFileContent, ROUTE_NAMES, ScanBarCode, showSaveFilePicker, showSelectFilePicker, showSnackBar,
+  SnackBarNotifyType, steamAuthCanRevoke, steamAuthHasConfirmationCredentials, SteamAuth, steamMaFileFileName,
+  TokenConfig, TokenStore } from 'common';
 import { AppStorageV2 } from '@kit.ArkUI';
 import { JSON, url } from '@kit.ArkTS';
 import { BusinessError } from '@kit.BasicServicesKit';
@@ -44,6 +45,8 @@ export struct AddSteamTokenPage {
   @Local hasSteamAuth: boolean = false;
   @Local canConfirm: boolean = false;
   @Local canRevoke: boolean = false;
+  /** 是否可导出 maFile（登录过或导入过 mafile） */
+  @Local canExportMaFile: boolean = false;
   @Local boundAccount: string = '';
   @Local boundSteamId: string = '';
   @Local window: AppWindowInfo = AppStorageV2.connect(AppWindowInfo) as AppWindowInfo;
@@ -78,6 +81,14 @@ export struct AddSteamTokenPage {
     this.canRevoke = steamAuthCanRevoke(auth);
     this.boundAccount = auth === undefined ? '' : (auth.accountName ?? '');
     this.boundSteamId = auth === undefined ? '' : (auth.steamid ?? '');
+    this.canExportMaFile = canExportSteamMaFile(this.exportConfig());
+  }
+
+  /** 导出用的配置：补上旧版 mafile 记录（历史令牌可能只有 SteamMaFile，没有 SteamAuth） */
+  private exportConfig(): TokenConfig {
+    const conf: TokenConfig = this.currentConfig();
+    conf.SteamMaFile = this.steamMaFile;
+    return conf;
   }
 
   /** 用当前表单内容构造令牌配置：右键菜单同款动作可直接复用 */
@@ -293,6 +304,15 @@ export struct AddSteamTokenPage {
           .onClick(() => this.revokeAuthenticator())
       }
 
+      // 导出 maFile：登录过 Steam 或导入过 mafile 时可用（SDA 兼容格式，含密钥需二次确认）
+      if (this.canExportMaFile) {
+        Button($r('app.string.steam_export_mafile'))
+          .fontSize(14).height(44).width('100%')
+          .backgroundColor($r('sys.color.comp_background_tertiary'))
+          .fontColor($r('sys.color.font_primary'))
+          .onClick(() => this.confirmExportMaFile())
+      }
+
       Text($r('app.string.steam_action_relogin'))
         .fontSize(14)
         .fontColor($r('sys.color.font_emphasize'))
@@ -304,6 +324,58 @@ export struct AddSteamTokenPage {
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
+  }
+
+  /** 导出 maFile 前先提示敏感信息风险 */
+  private confirmExportMaFile(): void {
+    this.getUIContext().showAlertDialog({
+      title: $r('app.string.steam_export_mafile_title'),
+      message: $r('app.string.steam_export_mafile_warning'),
+      autoCancel: true,
+      alignment: DialogAlignment.Center,
+      primaryButton: {
+        value: $r('app.string.dialog_btn_cancel'),
+        action: () => {
+          return;
+        }
+      },
+      secondaryButton: {
+        value: $r('app.string.steam_export_mafile_confirm'),
+        action: () => {
+          this.exportMaFile();
+        }
+      }
+    });
+  }
+
+  /** 生成 maFile 并让用户选择保存位置（SDA 兼容格式） */
+  private async exportMaFile(): Promise<void> {
+    const conf: TokenConfig = this.exportConfig();
+    const content: string | undefined = buildSteamMaFileJson(conf);
+    if (content === undefined) {
+      showSnackBar($r('app.string.steam_export_mafile_failed'), SnackBarNotifyType.ERROR);
+      return;
+    }
+    let uris: string[] = [];
+    try {
+      uris = await showSaveFilePicker([steamMaFileFileName(conf)], ['MAFILE|.maFile']);
+    } catch (e) {
+      const err = e as BusinessError;
+      hilog.error(err.code, 'AddSteamTokenPage', `maFile picker failed: ${err.message}`);
+      showSnackBar($r('app.string.steam_export_mafile_failed'), SnackBarNotifyType.ERROR);
+      return;
+    }
+    if (uris.length === 0 || !uris[0]) {
+      return; // 用户取消
+    }
+    try {
+      await new LocalBackupFileIo().writeText(uris[0], content);
+      showSnackBar($r('app.string.steam_export_mafile_done'), SnackBarNotifyType.SUCCESS);
+    } catch (e) {
+      const err = e as BusinessError;
+      hilog.error(err.code, 'AddSteamTokenPage', `maFile write failed: ${err.message}`);
+      showSnackBar($r('app.string.steam_export_mafile_failed'), SnackBarNotifyType.ERROR);
+    }
   }
 
   /** 应用内打开 Steam 网页（用于引导绑定手机号） */

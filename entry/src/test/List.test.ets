@@ -17,6 +17,7 @@ import steamCryptoTest from './SteamCrypto.test';
 import steamClientTest from './SteamClient.test';
 import steamClientExtraTest from './SteamClientExtra.test';
 import steamAuthTest from './SteamAuth.test';
+import steamMaFileExportTest from './SteamMaFileExport.test';
 import steamFlowTest from './SteamFlow.test';
 import steamActionsTest from './SteamActions.test';
 import steamHttpTest from './SteamHttp.test';
@@ -88,6 +89,7 @@ export default function testsuite() {
   steamClientTest();
   steamClientExtraTest();
   steamAuthTest();
+  steamMaFileExportTest();
   steamFlowTest();
   steamActionsTest();
   steamHttpTest();

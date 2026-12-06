@@ -36,6 +36,7 @@ export * from './src/main/ets/utils/RdbManager';
 export * from './src/main/ets/utils/SnackBar';
 export * from './src/main/ets/utils/SteamUtils';
 export * from './src/main/ets/utils/SteamAuth';
+export * from './src/main/ets/utils/SteamMaFileExport';
 export * from './src/main/ets/utils/SteamSecretStore';
 export * from './src/main/ets/utils/SyncTimeHelper';
 export * from './src/main/ets/utils/TokenBackup';
