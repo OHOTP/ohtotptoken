@@ -367,6 +367,10 @@ export class TokenStore {
     });
   }
 
+  /**
+   * 单条 upsert：只发布 TOKEN_SINGLE_UPDATED（列表页仅刷新已有行），分组变化时才追加 TOKEN_CHANGED。
+   * 新增的未分组令牌不会触发列表重载，循环新增的调用方须在结束后自行通知（如 sortTokens）。
+   */
   public async updateToken(token: TokenConfig): Promise<void> {
     const snapshot = copyTokenConfig(token);
     return this.enqueueMutation(() => this.persistTokens([snapshot], true));
