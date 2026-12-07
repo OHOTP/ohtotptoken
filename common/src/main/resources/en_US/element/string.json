@@ -478,6 +478,30 @@
       "value": "Sign in to Steam again (new key)"
     },
     {
+      "name": "steam_export_mafile",
+      "value": "Export maFile"
+    },
+    {
+      "name": "steam_export_mafile_title",
+      "value": "Export maFile"
+    },
+    {
+      "name": "steam_export_mafile_warning",
+      "value": "maFile contains secrets that can generate codes and trade-confirmation signatures. Save it only to a trusted location and never share or upload it."
+    },
+    {
+      "name": "steam_export_mafile_confirm",
+      "value": "Continue"
+    },
+    {
+      "name": "steam_export_mafile_done",
+      "value": "maFile exported"
+    },
+    {
+      "name": "steam_export_mafile_failed",
+      "value": "Export failed"
+    },
+    {
       "name": "steam_relogin_warning",
       "value": "Signing in again migrates the authenticator once more and issues a new key; the old key stops working."
     },

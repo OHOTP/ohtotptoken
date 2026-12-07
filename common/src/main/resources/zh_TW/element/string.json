@@ -504,6 +504,30 @@
       "value": "重新登入 Steam（更換密鑰）"
     },
     {
+      "name": "steam_export_mafile",
+      "value": "匯出 maFile"
+    },
+    {
+      "name": "steam_export_mafile_title",
+      "value": "匯出 maFile"
+    },
+    {
+      "name": "steam_export_mafile_warning",
+      "value": "maFile 包含可直接產生驗證碼與交易確認簽章的密鑰。請只儲存到可信位置，切勿分享或上傳。"
+    },
+    {
+      "name": "steam_export_mafile_confirm",
+      "value": "繼續匯出"
+    },
+    {
+      "name": "steam_export_mafile_done",
+      "value": "maFile 已匯出"
+    },
+    {
+      "name": "steam_export_mafile_failed",
+      "value": "匯出失敗"
+    },
+    {
       "name": "steam_relogin_warning",
       "value": "重新登入會再次遷移驗證器並更換密鑰，舊密鑰將失效。"
     },
