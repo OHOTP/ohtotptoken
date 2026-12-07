@@ -116,11 +116,14 @@ export class TokenConfig {
  * **自由函数**：入参可能是 JSON 裸对象（KV/备份/手表同步），
  * 不能依赖实例方法存在。
  */
-export function sanitizedTokenForTransfer(token: TokenConfig): TokenConfig {
+export function sanitizedTokenForTransfer(token: TokenConfig, preserveAssetSlot: boolean = false): TokenConfig {
   const copy = copyTokenConfig(token);
   const auth: SteamAuth | undefined = SteamAuth.fromPlain(copy.SteamAuth);
   if (auth !== undefined) {
     auth.clearSecrets();
+    if (!preserveAssetSlot) {
+      auth.assetSlot = 0;
+    }
     copy.SteamAuth = auth;
   }
   if (copy.SteamMaFile !== undefined) {

@@ -7,13 +7,13 @@
  * - 撤销前的二次确认
  */
 
-import { base32Decode, delay, ScanBarCode, showSnackBar, SnackBarNotifyType, SteamAuth,
-  steamAuthCanRevoke, steamAuthHasConfirmationCredentials, TokenConfig } from 'common';
+import { base32Decode, delay, resourceText, ScanBarCode, showSnackBar, SnackBarNotifyType, SteamAuth,
+  steamAuthCanRevoke, steamAuthCanScanLogin, steamAuthHasConfirmationCredentials, TokenConfig } from 'common';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { base64Encode } from '../steam/SteamCrypto';
 import { currentUnixSeconds, getSteamClient } from '../steam/SteamService';
-import { parseSteamQrChallenge, SteamQrChallenge } from '../steam/SteamClient';
+import { parseSteamQrChallenge, SteamQrChallenge, SteamQrLoginInfo } from '../steam/SteamClient';
 import { SteamApiError, describeRequestError } from '../steam/SteamError';
 
 const TAG = 'SteamActions';
@@ -33,6 +33,10 @@ export function canUseSteamAccountFeatures(token: TokenConfig): boolean {
   return steamAuthHasConfirmationCredentials(token.SteamAuth);
 }
 
+export function canScanSteamLogin(token: TokenConfig): boolean {
+  return token.TokenSecret.length > 0 && steamAuthCanScanLogin(token.SteamAuth);
+}
+
 /** 是否具备撤销验证器的凭证（同样为菜单构建期调用，必须无异常） */
 export function canRevokeSteamAuthenticator(token: TokenConfig): boolean {
   return steamAuthCanRevoke(token.SteamAuth);
@@ -40,8 +44,14 @@ export function canRevokeSteamAuthenticator(token: TokenConfig): boolean {
 
 /** 取 access_token（refresh_token → JWT，客户端内按 exp 缓存） */
 export async function ensureSteamAccessToken(auth: SteamAuth): Promise<string> {
-  return getSteamClient().generateAccessToken(BigInt(auth.steamid), auth.refreshToken,
-    currentUnixSeconds());
+  const now = currentUnixSeconds();
+  if (auth.accessToken.length > 0 && auth.accessTokenExp > now) {
+    return auth.accessToken;
+  }
+  if (auth.refreshToken.length === 0) {
+    throw new SteamApiError(11, 'Steam session');
+  }
+  return getSteamClient().generateAccessToken(BigInt(auth.steamid), auth.refreshToken, now);
 }
 
 /** shared_secret（本项目以 base32 存于 TokenSecret）→ base64，用于扫码登录签名 */
@@ -63,12 +73,11 @@ async function delayAfterScanner(): Promise<void> {
  * 提示策略（每一种结局都有明确反馈）：
  * - 扫码失败 / 取消 → 失败提示（取消不提示）
  * - 不是 Steam 登录二维码 → 失败提示
- * - 已读到二维码 → 先提示「正在确认登录…」，网络慢时用户不会以为没反应
- * - 确认成功 / 失败 → 结果提示（停留 3 秒）
+ * - 已读到二维码 → 读取 Steam 返回的登录设备和地点，等待用户明确确认
  */
-export async function steamApproveQrLogin(token: TokenConfig): Promise<void> {
+export async function steamApproveQrLogin(ui: UIContext, token: TokenConfig): Promise<void> {
   const auth: SteamAuth | undefined = token.SteamAuth;
-  if (auth === undefined || !steamAuthHasConfirmationCredentials(auth)) {
+  if (auth === undefined || !canScanSteamLogin(token)) {
     showSnackBar($r('app.string.steam_error_no_credentials'), SnackBarNotifyType.ERROR);
     return;
   }
@@ -90,17 +99,46 @@ export async function steamApproveQrLogin(token: TokenConfig): Promise<void> {
     showSnackBar($r('app.string.steam_qr_invalid'), SnackBarNotifyType.ERROR);
     return;
   }
-  showSnackBar($r('app.string.steam_qr_confirming'), SnackBarNotifyType.INFO);
   try {
     const accessToken: string = await ensureSteamAccessToken(auth);
-    // persistence=false：按参考实现采用临时会话，不替用户默认「保持登录」
-    await getSteamClient().approveQrLogin(BigInt(auth.steamid), accessToken,
-      sharedSecretBase64(token), challenge, false);
+    const info = await getSteamClient().getQrLoginInfo(accessToken, challenge);
+    showQrLoginPrompt(ui, token, auth, challenge, info);
+  } catch (error) {
+    showSnackBar(describeSteamError(error as Object), SnackBarNotifyType.ERROR, { duration: 3000 });
+  }
+}
+
+function showQrLoginPrompt(ui: UIContext, token: TokenConfig, auth: SteamAuth, challenge: SteamQrChallenge,
+  info: SteamQrLoginInfo): void {
+  const unknown = resourceText(ui, $r('app.string.steam_qr_unknown_detail'));
+  let submitted: boolean = false;
+  ui.showAlertDialog({
+    title: $r('app.string.steam_qr_review_title'),
+    subtitle: auth.accountName || token.TokenName,
+    message: $r('app.string.steam_qr_review_details', info.deviceName || unknown, info.location || unknown),
+    autoCancel: true,
+    alignment: DialogAlignment.Center,
+    primaryButton: { defaultFocus: true, value: $r('app.string.dialog_btn_cancel'), action: () => {} },
+    secondaryButton: {
+      value: $r('app.string.dialog_btn_confirm'),
+      action: () => {
+        if (!submitted) {
+          submitted = true;
+          approveSteamChallenge(token, auth, challenge);
+        }
+      }
+    }
+  });
+}
+
+async function approveSteamChallenge(token: TokenConfig, auth: SteamAuth, challenge: SteamQrChallenge): Promise<void> {
+  showSnackBar($r('app.string.steam_qr_confirming'), SnackBarNotifyType.INFO);
+  try {
+    const accessToken = await ensureSteamAccessToken(auth);
+    await getSteamClient().approveQrLogin(BigInt(auth.steamid), accessToken, sharedSecretBase64(token), challenge, false);
     showSnackBar($r('app.string.steam_qr_success'), SnackBarNotifyType.SUCCESS, { duration: 3000 });
   } catch (error) {
-    const message: string = describeSteamError(error as Object);
-    hilog.error(0, TAG, `approveQrLogin failed: ${message}`);
-    showSnackBar(message, SnackBarNotifyType.ERROR, { duration: 3000 });
+    showSnackBar(describeSteamError(error as Object), SnackBarNotifyType.ERROR, { duration: 3000 });
   }
 }
 

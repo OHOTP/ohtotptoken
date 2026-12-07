@@ -2,7 +2,7 @@ import { describe, it, beforeAll, afterEach, expect } from '@ohos/hypium';
 import { abilityDelegatorRegistry } from '@kit.TestKit';
 import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
-import { randomBytes, AppPreference, KvManager, maFile, otpType, SteamAuth, SteamSecretStore,
+import { randomBytes, AppPreference, base32Encode, KvManager, maFile, otpType, SteamAuth, SteamSecretStore,
   TokenConfig, TokenStore } from 'common';
 
 /**
@@ -20,11 +20,12 @@ import { randomBytes, AppPreference, KvManager, maFile, otpType, SteamAuth, Stea
  */
 
 const TOKEN_PREFIX = '_token_uuid_';
-const SHARED_SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
-const IDENTITY_SECRET = 'aWRlbnRpdHktc2VjcmV0LXRlc3Q=';
-const REVOCATION_CODE = 'R12345';
-const REFRESH_TOKEN = 'refresh-token-for-device-test';
-const STEAM_ID = '76561198000000000';
+// Storage-only fixtures. No identifier or token can be used with Steam.
+const SHARED_SECRET = base32Encode(new Uint8Array(20).fill(7));
+const IDENTITY_SECRET = 'device-storage-fixture-identity';
+const REVOCATION_CODE = 'device-storage-fixture-revocation';
+const REFRESH_TOKEN = 'device-storage-fixture-refresh';
+const STEAM_ID = '42';
 
 function newSteamToken(uuid: string, name: string): TokenConfig {
   const token = new TokenConfig(SHARED_SECRET, otpType.Steam, 'Steam', name, 'SHA1', 30, 10, 0, 0);
@@ -100,6 +101,7 @@ export default function steamSecretStoreTest(): void {
 
       // ASSET 侧：三项高权限凭证（steamid/deviceId 属 KV 元数据，不在 ASSET）
       const restored = new SteamAuth();
+      restored.assetSlot = rawAuth!.assetSlot;
       await secrets.load(uuid, restored);
       expect(restored.identitySecret).assertEqual(IDENTITY_SECRET);
       expect(restored.revocationCode).assertEqual(REVOCATION_CODE);
@@ -138,6 +140,7 @@ export default function steamSecretStoreTest(): void {
       expect(migrated!.SteamAuth!.accountName).assertEqual('unit-legacy');
 
       const restored = new SteamAuth();
+      restored.assetSlot = migrated!.SteamAuth!.assetSlot;
       await secrets.load(uuid, restored);
       expect(restored.identitySecret).assertEqual(IDENTITY_SECRET);
       expect(restored.revocationCode).assertEqual(REVOCATION_CODE);

@@ -44,6 +44,7 @@ export class SteamMaFileSession {
   SteamID: string = '';
   AccessToken: string = '';
   RefreshToken: string = '';
+  SessionID?: string;
 }
 
 /** maFile 导出结构（snake_case 与 SDA 一致） */
@@ -106,13 +107,16 @@ export function buildSteamMaFile(conf: TokenConfig | undefined): SteamMaFileExpo
 
   const out = new SteamMaFileExport();
   out.shared_secret = steamSharedSecretToBase64(conf.TokenSecret);
+  if (out.shared_secret.length === 0) {
+    return undefined;
+  }
   out.serial_number = (auth !== undefined ? auth.serialNumber : '') ||
     (legacy !== undefined ? legacy.serial_number : '');
   out.revocation_code = (auth !== undefined ? auth.revocationCode : '') ||
     (legacy !== undefined ? legacy.revocation_code : '');
   out.identity_secret = (auth !== undefined ? auth.identitySecret : '') ||
     (legacy !== undefined ? legacy.identity_secret : '');
-  out.secret_1 = legacy !== undefined ? (legacy.secret_1 ?? '') : '';
+  out.secret_1 = (auth?.secret1 ?? '') || (legacy?.secret_1 ?? '');
   out.account_name = account;
   out.token_gid = (auth !== undefined ? auth.tokenGid : '') ||
     (legacy !== undefined ? legacy.token_gid : '');
@@ -123,10 +127,10 @@ export function buildSteamMaFile(conf: TokenConfig | undefined): SteamMaFileExpo
   const authTime: number = auth !== undefined ? (auth.serverTime ?? 0) : 0;
   const legacyTime: number = legacy !== undefined ? (legacy.server_time ?? 0) : 0;
   out.server_time = authTime > 0 ? authTime : (legacyTime > 0 ? legacyTime : nowUnixSeconds());
-  out.status = 0;
+  out.status = auth?.status ?? legacy?.status ?? 0;
   out.device_id = (auth !== undefined ? auth.deviceId : '') ||
     (legacy !== undefined ? legacy.device_id : '');
-  out.fully_enrolled = true;
+  out.fully_enrolled = auth?.fullyEnrolled ?? legacy?.fully_enrolled ?? true;
   out.Session = null;
   const steamId: string = auth !== undefined ? (auth.steamid ?? '') : '';
   if (steamId.length > 0) {
@@ -134,6 +138,9 @@ export function buildSteamMaFile(conf: TokenConfig | undefined): SteamMaFileExpo
     session.SteamID = steamId;
     session.AccessToken = '';
     session.RefreshToken = auth !== undefined ? (auth.refreshToken ?? '') : '';
+    if (auth !== undefined && auth.sessionId.length > 0) {
+      session.SessionID = auth.sessionId;
+    }
     out.Session = session;
   }
   return out;

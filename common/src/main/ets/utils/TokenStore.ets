@@ -13,6 +13,18 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 const TAG = 'TokenStore';
 const DOMAIN = 0xFF00;
 
+class SteamAssetChange {
+  readonly uuid: string;
+  readonly previous: number;
+  readonly staged: number;
+
+  constructor(uuid: string, previous: number, staged: number) {
+    this.uuid = uuid;
+    this.previous = previous;
+    this.staged = staged;
+  }
+}
+
 /**
  * Token 数据存储管理器（单例）.
  *
@@ -209,29 +221,48 @@ export class TokenStore {
    * 从 ASSET 回填 Steam 凭证，并迁移旧版 mafile 数据。
    *
    * - 新数据：KV 只存非敏感元数据；identity_secret / revocation_code / refresh_token 在 ASSET
-   * - 旧数据：TokenConfig.SteamMaFile 内含明文密钥，转换为 SteamAuth 并补写 ASSET，
-   *   后续保存时 sanitizedForTransfer() 会把 KV 中的 mafile 密钥剥离
+    * - 旧数据：先补写 ASSET，再清理 KV 中的高权限字段。失败保留旧副本供下次重试。
    */
   private async fillSteamSecretsFromAsset(): Promise<void> {
     for (const token of this.token_array) {
       if (token.TokenType !== otpType.Steam) {
         continue;
       }
-      let migratedFromMaFile: boolean = false;
       if (token.SteamAuth === undefined && token.SteamMaFile !== undefined) {
         token.SteamAuth = SteamAuth.fromMaFile(token.SteamMaFile);
-        migratedFromMaFile = true;
       }
       const auth: SteamAuth | undefined = token.SteamAuth;
       if (auth === undefined) {
         continue;
       }
+      const legacy = token.SteamMaFile;
+      const needsMigration: boolean = auth.hasStoredSecrets() || auth.accessToken.length > 0 ||
+        (legacy?.shared_secret ?? '').length > 0 || (legacy?.identity_secret ?? '').length > 0 ||
+        (legacy?.revocation_code ?? '').length > 0 || (legacy?.secret_1 ?? '').length > 0 ||
+        (legacy?.Session ?? null) !== null;
       await this.steamSecretStore.load(token.TokenUUID, auth);
-      if (migratedFromMaFile && (auth.identitySecret.length > 0 || auth.revocationCode.length > 0)) {
-        await this.steamSecretStore.save(token.TokenUUID, auth);
-        hilog.info(DOMAIN, TAG, `fillSteamSecretsFromAsset: migrated legacy mafile ${token.TokenUUID}`);
+      if (needsMigration) {
+        await this.migrateSteamSecrets(token, auth);
       }
     }
+  }
+
+  private async migrateSteamSecrets(token: TokenConfig, auth: SteamAuth): Promise<void> {
+    const previous = auth.assetSlot;
+    let staged = previous;
+    try {
+      staged = await this.steamSecretStore.stage(token.TokenUUID, auth, previous);
+      auth.assetSlot = staged;
+      await this.saveTokenKvOnly(token);
+    } catch (_) {
+      auth.assetSlot = previous;
+      if (staged !== previous) {
+        await this.discardSteamAsset(token.TokenUUID, staged);
+      }
+      hilog.warn(DOMAIN, TAG, 'Steam credential migration will be retried');
+      return;
+    }
+    await this.discardSteamAsset(token.TokenUUID, previous);
   }
 
   public async getTokens(): Promise<TokenConfig[]> {
@@ -255,8 +286,11 @@ export class TokenStore {
     if (!token) {
       return new TokenConfig();
     }
-    // 同上：补齐原型方法后再交给 UI
-    return copyTokenConfig(token);
+    const config = copyTokenConfig(token);
+    if (config.SteamAuth !== undefined) {
+      await this.steamSecretStore.load(config.TokenUUID, config.SteamAuth);
+    }
+    return config;
   }
 
   public sortTokens(): void {
@@ -285,7 +319,78 @@ export class TokenStore {
    * 用于 RankScore 等非 Secret 字段变更场景，避免不必要的 TEE 硬件调用。
    */
   private async saveTokenKvOnly(token: TokenConfig): Promise<void> {
-    await this.kvBackend.setValue<TokenConfig>(`${this.token_prefix}${token.TokenUUID}`, token);
+    await this.kvBackend.setValue<TokenConfig>(`${this.token_prefix}${token.TokenUUID}`,
+      sanitizedTokenForTransfer(token, true));
+  }
+
+  private async commitTokenChanges(tokens: TokenConfig[], deleted: string[] = [],
+    onProgress?: TokenBatchProgressCallback): Promise<void> {
+    const originals = new Map<string, TokenConfig>();
+    this.token_array.forEach((token: TokenConfig): void => { originals.set(token.TokenUUID, token); });
+    const steamChanges: SteamAssetChange[] = [];
+    try {
+      for (const token of tokens) {
+        const change = await this.stageSteamUpdate(token, originals.get(token.TokenUUID));
+        if (change !== undefined) {
+          steamChanges.push(change);
+        }
+      }
+      const copies = tokens.map((token: TokenConfig): TokenConfig => sanitizedTokenForTransfer(token, true));
+      await this.kvBackend.saveTokenBatch(this.token_prefix, copies, deleted, onProgress);
+    } catch (error) {
+      for (const change of steamChanges) {
+        await this.discardSteamAsset(change.uuid, change.staged);
+      }
+      throw error as Error;
+    }
+    for (const change of steamChanges) {
+      await this.discardSteamAsset(change.uuid, change.previous);
+    }
+  }
+
+  private async discardSteamAsset(uuid: string, slot: number): Promise<void> {
+    try {
+      await this.steamSecretStore.discard(uuid, slot);
+    } catch (_) {
+      hilog.warn(DOMAIN, TAG, 'Could not clear replaced Steam ASSET slot');
+    }
+  }
+
+  private async stageSteamUpdate(token: TokenConfig, previous?: TokenConfig): Promise<SteamAssetChange | undefined> {
+    const prior = previous?.SteamAuth;
+    const previousSlot = prior?.assetSlot ?? -1;
+    if (token.TokenType !== otpType.Steam) {
+      token.SteamAuth = undefined;
+      token.SteamMaFile = undefined;
+      return previousSlot >= 0 ? new SteamAssetChange(token.TokenUUID, previousSlot, -1) : undefined;
+    }
+    let auth = token.SteamAuth;
+    if (auth === undefined && token.SteamMaFile !== undefined) {
+      auth = SteamAuth.fromMaFile(token.SteamMaFile);
+    }
+    const sameVerifier = prior !== undefined && previous?.TokenSecret === token.TokenSecret &&
+      (!auth?.steamid || !prior.steamid || auth.steamid === prior.steamid) &&
+      (!auth?.deviceId || !prior.deviceId || auth.deviceId === prior.deviceId);
+    if (prior !== undefined && sameVerifier && !auth?.hasStoredSecrets()) {
+      // 云备份等降级副本不应清除同一个令牌在本机已有的会话。
+      const preserved = prior.copy();
+      if (auth !== undefined && auth.accessToken.length > 0) {
+        preserved.accessToken = auth.accessToken;
+        preserved.accessTokenExp = auth.accessTokenExp;
+      }
+      auth = preserved;
+    }
+    token.SteamAuth = auth;
+    if (auth === undefined) {
+      return previousSlot >= 0 ? new SteamAssetChange(token.TokenUUID, previousSlot, -1) : undefined;
+    }
+    if (prior !== undefined && sameVerifier && (previousSlot !== 0 || !auth.hasStoredSecrets()) &&
+      auth.hasSameStoredSecrets(prior)) {
+      auth.assetSlot = previousSlot;
+      return undefined;
+    }
+    auth.assetSlot = await this.steamSecretStore.stage(token.TokenUUID, auth, previousSlot);
+    return new SteamAssetChange(token.TokenUUID, previousSlot, auth.assetSlot);
   }
 
   public async moveTokenToGroup(uuid: string, groupId: string): Promise<void> {
@@ -302,7 +407,7 @@ export class TokenStore {
       }
       const token = copyTokenConfig(this.token_array[index]);
       token.TokenGroupId = groupId;
-      await this.saveTokenKvOnly(token);
+      await this.commitTokenChanges([token]);
       this.token_array[index] = token;
       this.emitTokenChanged();
     });
@@ -329,7 +434,7 @@ export class TokenStore {
         return updated;
       });
       if (changed.length > 0) {
-        await this.kvBackend.saveTokenBatch(this.token_prefix, changed, [], onProgress);
+        await this.commitTokenChanges(changed, [], onProgress);
         this.token_array = next;
         this.emitTokenChanged();
       }
@@ -361,7 +466,7 @@ export class TokenStore {
         next[i] = updated;
         changed.push(updated);
       }
-      await this.kvBackend.saveTokenBatch(this.token_prefix, changed);
+      await this.commitTokenChanges(changed);
       this.token_array = next;
       this.emitTokenChanged();
     });
@@ -421,11 +526,7 @@ export class TokenStore {
       changed.set(updated.TokenUUID, updated);
     }
     const writes = Array.from(changed.values());
-    // 先提交完整加密 KV，避免 KV 失败留下幽灵内存条目或提前覆盖 ASSET。
-    // KV 副本必须剥离 Steam 凭证与 mafile 密钥：TokenConfig 会被手表同步原样序列化，
-    // 高权限字段（identity_secret / refresh_token / revocation_code）只允许留在 ASSET。
-    const kvWrites = writes.map((token: TokenConfig): TokenConfig => sanitizedTokenForTransfer(token));
-    await this.kvBackend.saveTokenBatch(this.token_prefix, kvWrites, [], onProgress);
+    await this.commitTokenChanges(writes, [], onProgress);
     this.token_array = next;
     const secretWrites = writes.filter(token => originalSecrets.get(token.TokenUUID) !== token.TokenSecret);
     if (secretWrites.length > 0) {
@@ -434,18 +535,6 @@ export class TokenStore {
         await this.saveTokenSecret(secretWrites[i]);
         reportTokenBatchProgress(onProgress, TokenBatchStage.WRITING_SECRETS, i + 1, secretWrites.length);
       }
-    }
-    // Steam 凭证写入 ASSET（内存对象保留明文，KV 副本已剥离）
-    for (let i = 0; i < writes.length; i++) {
-      const token: TokenConfig = writes[i];
-      if (token.TokenType !== otpType.Steam) {
-        continue;
-      }
-      const auth: SteamAuth | undefined = token.SteamAuth;
-      if (auth === undefined) {
-        continue;
-      }
-      await this.steamSecretStore.save(token.TokenUUID, auth);
     }
     if (single) {
       this.emitTokenSingleUpdated(writes[0]);
@@ -487,12 +576,14 @@ export class TokenStore {
           changed.push(updated);
         }
       }
-      await this.kvBackend.saveTokenBatch(this.token_prefix, changed, removed.map(token => token.TokenUUID), onProgress);
+      await this.commitTokenChanges(changed, removed.map(token => token.TokenUUID), onProgress);
       this.token_array = next;
       reportTokenBatchProgress(onProgress, TokenBatchStage.REMOVING_SECRETS, 0, removed.length);
       for (let i = 0; i < removed.length; i++) {
         await this.assetStore.removeSecret(removed[i].TokenUUID);
-        await this.steamSecretStore.remove(removed[i].TokenUUID);
+        if (removed[i].TokenType === otpType.Steam) {
+          await this.steamSecretStore.remove(removed[i].TokenUUID);
+        }
         reportTokenBatchProgress(onProgress, TokenBatchStage.REMOVING_SECRETS, i + 1, removed.length);
       }
       this.emitTokenChanged();

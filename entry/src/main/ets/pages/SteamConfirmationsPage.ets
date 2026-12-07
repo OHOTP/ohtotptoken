@@ -95,7 +95,7 @@ export struct SteamConfirmationsPage {
     try {
       const accessToken: string = await ensureSteamAccessToken(auth);
       const list: SteamConfirmation[] = await getSteamClient().getConfirmations(BigInt(auth.steamid),
-        accessToken, auth.identitySecret, auth.deviceId, currentUnixSeconds());
+        accessToken, auth.identitySecret, auth.deviceId, currentUnixSeconds(), auth.sessionId);
       this.confirmations = list;
     } catch (error) {
       hilog.error(0, TAG, `load failed: ${describeSteamError(error as Object)}`);
@@ -115,7 +115,7 @@ export struct SteamConfirmationsPage {
     try {
       const accessToken: string = await ensureSteamAccessToken(auth);
       await getSteamClient().respondConfirmations(BigInt(auth.steamid), accessToken,
-        auth.identitySecret, auth.deviceId, items, op, currentUnixSeconds());
+        auth.identitySecret, auth.deviceId, items, op, currentUnixSeconds(), auth.sessionId);
       showSnackBar($r('app.string.steam_confirmations_done'), SnackBarNotifyType.SUCCESS);
       await this.load();
     } catch (error) {

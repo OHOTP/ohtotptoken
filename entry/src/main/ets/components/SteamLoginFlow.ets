@@ -42,8 +42,10 @@ import {
   confirmationNeedsCode,
   extractSecretFromUri,
   finalizeUntilSuccess,
+  refreshSteamTokenSession,
   secretBytesToBase32,
-} from '../steam/SteamFlow';import {
+} from '../steam/SteamFlow';
+import {
   CTwoFactor_AddAuthenticator_Response,
   CTwoFactor_RemoveAuthenticatorViaChallengeContinue_Response,
   CTwoFactor_Status_Response,
@@ -92,6 +94,7 @@ export struct SteamLoginFlow {
   @Param rank: number = 0;
   /** 预填账号名（已绑定令牌重新登录时免去重新输入） */
   @Param initialAccountName: string = '';
+  @Param sessionTarget: TokenConfig | undefined = undefined;
 
   @Local step: number = STEP_LOGIN;
   @Local accountName: string = '';
@@ -173,10 +176,12 @@ export struct SteamLoginFlow {
         this.fail(new SteamFlowError('', $r('app.string.steam_err_bad_credentials')));
         return;
       }
-      this.deviceId = newSteamDeviceId();
+      if (this.sessionTarget === undefined) {
+        this.deviceId = newSteamDeviceId();
+      }
       this.confirmationType = session.preferredConfirmation() === undefined ? 0
         : session.preferredConfirmation()!.confirmationType;
-      if (session.preferredConfirmation() === undefined) {
+      if (session.preferredConfirmation() === undefined && this.sessionTarget === undefined) {
         this.statusText = '';
         this.fail(new SteamFlowError('', $r('app.string.steam_err_twofactor_disabled')));
         return;
@@ -205,9 +210,7 @@ export struct SteamLoginFlow {
     }
     try {
       await this.client.pollUntilAuthorized(session, 20);
-      this.statusText = '';
-      this.busy = false;
-      this.step = STEP_LINK;
+      await this.onAuthorized(session);
     } catch (error) {
       this.statusText = '';
       this.fail(error as Object);
@@ -227,13 +230,30 @@ export struct SteamLoginFlow {
     try {
       await this.client.submitSteamGuardCode(session, code, this.confirmationType);
       await this.client.pollUntilAuthorized(session, 20);
-      this.statusText = '';
-      this.busy = false;
-      this.step = STEP_LINK;
+      await this.onAuthorized(session);
     } catch (error) {
       this.statusText = '';
       this.fail(error as Object);
     }
+  }
+
+  private async onAuthorized(session: SteamAuthSession): Promise<void> {
+    this.statusText = '';
+    if (this.sessionTarget === undefined) {
+      this.busy = false;
+      this.step = STEP_LINK;
+      return;
+    }
+    const updated = refreshSteamTokenSession(this.sessionTarget, session);
+    if (updated === undefined) {
+      this.session = undefined;
+      this.step = STEP_LOGIN;
+      this.fail(new SteamFlowError('', $r('app.string.steam_session_account_mismatch')));
+      return;
+    }
+    await this.onCompleted(updated);
+    this.busy = false;
+    this.step = STEP_DONE;
   }
 
   // ------------------------------------------------------------ 添加 / 迁移
@@ -416,7 +436,7 @@ export struct SteamLoginFlow {
     Column({ space: 14 }) {
       if (this.step === STEP_LOGIN) {
         AddTokenSectionTitle({ text: $r('app.string.steam_login_section') })
-        Text($r('app.string.steam_login_intro'))
+        Text(this.sessionTarget === undefined ? $r('app.string.steam_login_intro') : $r('app.string.steam_session_intro'))
           .fontSize(12).lineHeight(18).fontColor($r('sys.color.font_tertiary')).width('100%')
         AddTokenTextField({
           label: $r('app.string.steam_login_account'),

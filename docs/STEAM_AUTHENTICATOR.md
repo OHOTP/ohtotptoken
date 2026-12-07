@@ -9,8 +9,8 @@
 | 能力 | 入口 | 说明 |
 |---|---|---|
 | 登录 Steam 并迁移令牌 | 添加菜单 → Steam 令牌 → 顶部「登录 Steam 迁移令牌」 | 账号密码 + 两步验证 → 自动判定「新增验证器」或「迁移已有验证器」 |
-| mafile / 手动 / 扫码导入 | 同一页面 | **保留原有路径**，供不愿登录账号的用户使用 |
-| 扫码登录（批准网页登录） | Steam 令牌右键菜单 →「Steam 扫码登录」 | 扫描 `https://s.team/q/<version>/<clientId>` |
+| maFile 导入 | 添加或编辑 Steam 令牌 →「从 maFile 文件导入」 | 支持明文和 SDA 加密文件。有有效会话时可以使用扫码登录和交易确认 |
+| 扫码登录（批准网页登录） | Steam 令牌右键菜单 →「Steam 扫码登录」 | 扫描 `https://s.team/q/<version>/<clientId>`，核对 Steam 返回的设备和地点，再确认登录 |
 | 交易确认 | 右键菜单 →「交易确认」 | 列表 + 逐条批准/拒绝 |
 | 撤销验证器 | 右键菜单 →「撤销 Steam 验证器」 | 二次确认后调用 `RemoveAuthenticator` |
 
@@ -29,6 +29,8 @@ entry/src/main/ets/steam/
 ├── SteamHttp.ets              HttpTransport 接口 + NetworkKit 实现 + Steam 协议封装
 ├── SteamClient.ets            全部 API（登录/2FA/轮询/添加/完成/迁移/撤销/刷新/扫码/确认）
 ├── SteamFlow.ets              流程纯逻辑（响应 → SteamAuth / TokenConfig）
+├── SteamMaFileImport.ets       解析凭证、保留 SteamID64 精度、匹配已有验证器
+├── SteamMaFileEncryption.ets   本机解密 SDA 文件
 └── SteamService.ets           单例客户端 + 时间/设备 ID 工具
 
 entry/src/main/ets/components/SteamLoginFlow.ets   AddSteamTokenPage 内嵌的 8 步引导
@@ -97,24 +99,23 @@ sig = HMAC-SHA1(identity_secret, seconds:8B BE ‖ "conf") → base64 → urlenc
 | 数据 | 位置 | 原因 |
 |---|---|---|
 | `TokenSecret`（= base32(shared_secret)） | ASSET + 加密 KV | 动态码计算；手表只靠它显示 5 位码 |
-| `identity_secret`、`revocation_code` | **仅 ASSET**（`opt_steam_sec_{uuid}_id` / `_rev`） | 高权限凭证，绝不进 KV（KV 会被手表同步原样序列化） |
-| `refresh_token` | **仅 ASSET**，超 900 字节自动分片（`_rt_0..n`） | JWT 可能超出 ASSET 单条上限 |
+| `identity_secret`、`revocation_code`、`refresh_token`、`secret_1`、`SessionID` | **仅 ASSET** | 分片保存。KV 保存当前凭证所在的本地槽编号 |
 | `steamid`、`account_name`、`device_id`、`token_gid`、`uri`、`server_time` | 加密 KV（`TokenConfig.SteamAuth`） | 非敏感元数据 |
 | `access_token` | 仅内存（按 JWT `exp` 缓存） | 短期凭证 |
 
-- `TokenStore.persistTokens()` 写入 KV 前统一调用 `TokenConfig.sanitizedForTransfer()`
+- `TokenStore` 先完整写入新 ASSET 槽，再用 KV 事务切换引用。收藏、分组、排序等 KV 写入同样剥离 Steam 凭证。
 - `BleTokenTransfer` / `WearEngineTransfer` 下发手表前同样剥离，双重保险
 - 云备份载荷在 `CloudBackupManager.backupToCloud()` 中经 `sanitizedForBackup()` 剥离后序列化
-- 旧版 `SteamMaFile` 在加载时转换为 `SteamAuth`，密钥补写 ASSET，后续保存从 KV 剥离
+- 旧版 ASSET 别名仍可读取。历史 KV 里残留的凭证在新槽写入成功后清理。
 
 ### 各条外发路径的能力对照
 
 | 路径 | TokenSecret（显示动态码） | 高权限凭证 | 说明 |
 |---|---|---|---|
 | 手表同步（BLE / WearEngine） | ✅ 下发 | ❌ 剥离 | 手表只显示动态码，无网络也无确认/撤销 UI |
-| 云备份（华为云盘） | ✅ 保留 | ❌ 剥离 | 恢复后需重新登录一次才能用交易确认/撤销 |
+| 云备份（华为云盘） | ✅ 保留 | ❌ 剥离 | 恢复后可立即显示动态码，再导入原 maFile 可补齐交易凭证 |
 | 换机克隆 | ✅ | ✅ | 走 ASSET 的 `SYNC_TYPE.TRUSTED_DEVICE`，随硬件保护通道迁移 |
-| 文件导出/导入（用户主动） | ✅ | ✅ | 与既有 TokenSecret 行为一致；可选密码加密，明文导出时界面有风险提示 |
+| maFile 导出/导入（用户主动） | ✅ | ✅ | 导出为明文并提示风险。SDA 密文可配合对应的 `manifest.json` 和 SDA 密码在本机导入 |
 
 ## 5. 安全约定
 
@@ -135,10 +136,10 @@ sig = HMAC-SHA1(identity_secret, seconds:8B BE ‖ "conf") → base64 → urlenc
 
 - **编辑页与绑定状态合一**：`AddSteamTokenPage` 在 `steamAuth` 存在时不再显示「登录 Steam 迁移令牌」，而是展示 Steam 账户面板——
   - 账号名 / SteamID
-  - 能力状态：`交易确认 / 扫码登录`、`撤销验证器` 各自显示「可用」或「需要重新登录」
+  - 单独显示扫码登录、交易确认和撤销验证器的可用状态。
   - 功能入口：`交易确认`（复用 `OPEN_STEAM_CONFIRMATIONS` 事件）、`Steam 扫码登录`、`撤销 Steam 验证器`（二次确认后删除本地令牌并退出编辑页）
-  - 凭证不完整（maFile 导入或云备份恢复）时给出说明，并把「重新登录 Steam（更换密钥）」作为补救入口；重新登录会再次迁移验证器并更换密钥
-  - 已绑定的令牌隐藏「从 maFile 文件导入」与标题栏扫码入口，避免密钥与 Steam 侧验证器不一致
+  - 导入时按 SteamID 和验证器密钥匹配已有令牌，保留原 UUID、名称和分组。普通扫码入口只用于录入令牌。
+  - 缺少会话时可登录同一个 Steam 账号更新会话。缺少交易签名密钥时，需要再导入相应的完整 maFile。
 - **「去 Steam 绑定手机号」的应用内网页**（`WebPage`）是全屏路由，与设置里的半模态网页共用同一组件但安全区处理不同：
   - 全屏路由（`fullScreen = true`，由 `AppShell` 传入）：`HdsNavigation` + MINI 标题栏 + `avoidLayoutSafeArea` 避让状态栏，`PageScaffold({ avoidBottom: true })` 避让底部导航条，网页内容从标题栏下方开始
   - 半模态内嵌（`AgreementSheet` / `FeedbackSheet`）：安全区由半模态容器负责，保持原 MODAL 标题栏，不叠加内边距（否则双重留白）
@@ -146,7 +147,7 @@ sig = HMAC-SHA1(identity_secret, seconds:8B BE ‖ "conf") → base64 → urlenc
 - **扫码登录的结果反馈**（`steamApproveQrLogin()`）：每一种结局都有提示——
   - 取消扫码 → 不提示；扫码失败 → 「扫描失败」
   - 非 `https://s.team/q/...` 二维码 → 「不是有效的 Steam 登录二维码」
-  - 读到二维码后先提示「正在确认登录…」，避免网络慢时用户以为没反应
+  - 读到二维码后先向 Steam 查询设备和地点。用户确认后发送登录批准。
   - 确认成功 → 「已批准登录。」；失败 → EResult / 网络错误文案（均停留 3 秒）
   - 系统扫码页返回瞬间窗口可能仍在恢复，提示前等待 350ms；`HdsSnackBar` 展示失败时自动退回系统 toast，保证提示不丢
 - 迁移失败的「账号状态明细」只写 hilog，界面只给可操作建议（去绑定手机号）：
@@ -206,7 +207,7 @@ hdc shell aa test -b <bundleName> -m entry_test -s unittest OpenHarmonyTestRunne
 ## 7. 已知限制
 
 - 无代理：直连 `api.steampowered.com` / `steamcommunity.com`，网络受限时只能提示失败
-- 云备份载荷不含高权限凭证 → 恢复后需重新登录一次才能使用交易确认/撤销（动态码不受影响）
+- 云备份恢复后可立即使用动态码。交易确认和撤销所需的验证器凭证可从原 maFile 导入。
 - 迁移会顶掉其他设备上的验证器（不可逆）
 - 账号触发人机验证（`EResult 101`）时无法在应用内完成，需先在浏览器登录一次
 
@@ -237,7 +238,7 @@ HAP 体积 11.1 MB → 7.2 MB。迁移导入同时修正了 base64url 解码、`
 | A4 | 点「添加 / 迁移」 | 新账号 → 进入激活码页；已绑定 → 进入迁移警告页 |
 | A5 | 输入短信/邮件码完成 | 提示成功，返回列表并出现新令牌 |
 | A6 | **与 Steam 官方 App 对比 5 位码** | 必须完全一致（时间步内） |
-| B1 | 令牌右键 → Steam 扫码登录 → 扫网页登录二维码 | 先提示「正在确认登录…」，随后提示「已批准登录」，网页自动登录 |
+| B1 | 令牌右键 → Steam 扫码登录 → 扫网页登录二维码 | 展示登录设备和地点，确认后网页完成登录 |
 | B2 | 扫码时取消 / 扫非 Steam 二维码 / 断网后扫码 | 分别给出取消（无提示）、二维码无效、网络或 EResult 失败提示 |
 | C1 | 令牌右键 → 交易确认 | 列表显示待处理项；批准/拒绝后列表刷新 |
 | C2 | 断网或走代理不稳定时打开交易确认 | 超过 8 秒出现「网络较慢」，失败后显示错误 +「重试」按钮 |
@@ -248,6 +249,9 @@ HAP 体积 11.1 MB → 7.2 MB。迁移导入同时修正了 base64url 解码、`
 | D1 | 令牌右键 → 撤销 Steam 验证器 → 确认 | 提示已撤销，本地令牌被删除 |
 | E1 | 手表同步后查看该令牌 | 手表显示同一 5 位码 |
 | F1 | 编辑令牌后保存、删除令牌 | 本地数据正常，无残留 ASSET 条目 |
+| M1 | 导入有效会话的 maFile，保存后重启 | 五位码正常，可扫码登录并批准或拒绝待处理交易 |
+| M2 | 导入 SDA 密文和对应的 manifest | 密码正确时可预览账号和保存。密码错误时原令牌数据保持完整 |
+| M3 | 对已有令牌再次导入相同验证器的 maFile | 更新凭证，保留令牌 UUID、分组和收藏 |
 
 排错线索：
 
