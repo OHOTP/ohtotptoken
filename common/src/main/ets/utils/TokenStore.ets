@@ -407,7 +407,12 @@ export class TokenStore {
       }
       const token = copyTokenConfig(this.token_array[index]);
       token.TokenGroupId = groupId;
-      await this.commitTokenChanges([token]);
+      if (token.TokenType === otpType.Steam) {
+        // 旧 Steam 凭证先写入 ASSET，再提交脱敏后的分组变更。
+        await this.commitTokenChanges([token]);
+      } else {
+        await this.saveTokenKvOnly(token);
+      }
       this.token_array[index] = token;
       this.emitTokenChanged();
     });

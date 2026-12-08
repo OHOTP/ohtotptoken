@@ -585,6 +585,46 @@ export default function tokenStoreTest() {
       expect(tokens[0].TokenGroupId).assertEqual('');
     });
 
+    it('moveTokenToGroup_retries_legacy_steam_migration_before_writing_kv', 0, async () => {
+      const kv = new MemoryTokenKv();
+      const named = new MemoryNamedSecretStore();
+      const steamStore = SteamSecretStore.getInstance();
+      steamStore.useBackendForTest(named);
+      const token = makeToken('steam-legacy-group', 'shared_secret', 0, otpType.Steam);
+      const auth = new SteamAuth();
+      auth.refreshToken = 'legacy_refresh_fixture';
+      token.SteamAuth = auth;
+      putTokenInKv(kv, token);
+      const key = `${TOKEN_PREFIX}${token.TokenUUID}`;
+      const rawBefore = kv.entries.get(key);
+      named.failUpsertFor.add(`opt_steam_sec_${token.TokenUUID}_bundle_1_0`);
+
+      const store = TokenStore.getInstance();
+      store.useBackendsForTest(kv, new MemorySecretStore(), steamStore);
+      TokenGroupStore.getInstance().useKvBackendForTest(kv);
+      setMigrationDone(true);
+      await store.LoadTokenByDataBase();
+      TokenGroupStore.getInstance().state.groups = [new TokenGroup('g1', 'Work')];
+
+      let threw = false;
+      try {
+        await store.moveTokenToGroup(token.TokenUUID, 'g1');
+      } catch (e) {
+        threw = (e as Error).message === 'Could not save Steam credentials to ASSET';
+      }
+      expect(threw).assertTrue();
+      expect(kv.entries.get(key)).assertEqual(rawBefore);
+      expect((await store.getTokens())[0].TokenGroupId).assertEqual('');
+
+      named.failUpsertFor.clear();
+      await store.moveTokenToGroup(token.TokenUUID, 'g1');
+      expect((kv.entries.get(key) ?? '').includes(auth.refreshToken)).assertFalse();
+      await store.LoadTokenByDataBase();
+      const reloaded = (await store.getTokens())[0];
+      expect(reloaded.TokenGroupId).assertEqual('g1');
+      expect(reloaded.SteamAuth?.refreshToken).assertEqual(auth.refreshToken);
+    });
+
     it('setTokensFavorite_writes_only_real_changes_and_skips_nfc', 0, async () => {
       const kv = new MemoryTokenKv();
       const secrets = new MemorySecretStore();
