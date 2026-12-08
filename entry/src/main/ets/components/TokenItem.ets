@@ -17,7 +17,7 @@ import { AppFonts } from 'common';
 
 import { MaterialTheme } from './MaterialTheme';
 import { NfcSessionTokens } from '../oath/NfcSessionTokens';
-import { canRevokeSteamAuthenticator, canUseSteamAccountFeatures, steamApproveQrLogin,
+import { canRevokeSteamAuthenticator, canScanSteamLogin, canUseSteamAccountFeatures, steamApproveQrLogin,
   steamConfirmRevoke } from '../utils/SteamActions';
 
 let current_token_hide_map: Map<string, boolean> = new Map();
@@ -917,15 +917,16 @@ export struct TokenItem {
           })
           .accessibilityText($r('app.string.token_right_menu_edit'))
       }
-      if (this.Config.TokenType === otpType.Steam && canUseSteamAccountFeatures(this.Config)) {
-        // Steam 账号能力（需要登录/迁移时写入的 refresh_token + identity_secret）
+      if (this.Config.TokenType === otpType.Steam && canScanSteamLogin(this.Config)) {
         MenuItem({ symbolStartIcon: this.menu_icon_qrcode_scan, content: $r('app.string.steam_menu_qr_login') })
           .onClick(() => {
             this.requestContextMenuAction(() => {
-              steamApproveQrLogin(this.Config);
+              steamApproveQrLogin(this.getUIContext(), this.Config);
             });
           })
           .accessibilityText($r('app.string.steam_menu_qr_login'))
+      }
+      if (this.Config.TokenType === otpType.Steam && canUseSteamAccountFeatures(this.Config)) {
         MenuItem({ symbolStartIcon: this.menu_icon_copy, content: $r('app.string.steam_menu_confirmations') })
           .onClick(() => {
             this.requestContextMenuAction(() => {

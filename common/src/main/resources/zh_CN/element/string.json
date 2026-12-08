@@ -497,7 +497,7 @@
     },
     {
       "name": "steam_account_incomplete_hint",
-      "value": "该令牌缺少登录凭证（可能来自 maFile 导入或云备份恢复），重新登录并迁移后可启用交易确认与撤销。"
+      "value": "导入完整 maFile 或更新 Steam 会话，即可使用相应的账号功能。"
     },
     {
       "name": "steam_action_relogin",
@@ -512,8 +512,64 @@
       "value": "导出 maFile"
     },
     {
+      "name": "steam_mafile_account_mismatch",
+      "value": "maFile 与已保存的 Steam 验证器不匹配。"
+    },
+    {
+      "name": "steam_mafile_manifest_invalid",
+      "value": "请选择与此文件配套的 SDA manifest.json。"
+    },
+    {
+      "name": "steam_mafile_decrypt_failed",
+      "value": "maFile 解密失败，请核对 SDA 密码和 manifest.json。"
+    },
+    {
+      "name": "steam_mafile_sda_password",
+      "value": "SDA 加密密码"
+    },
+    {
+      "name": "steam_mafile_sda_password_hint",
+      "value": "请输入在 SDA 中加密该文件时设置的密码。解密在本机完成。"
+    },
+    {
+      "name": "steam_mafile_decrypt",
+      "value": "解密 maFile"
+    },
+    {
+      "name": "steam_mafile_review_save",
+      "value": "请核对 Steam 账号，保存后即可使用导入的凭证。"
+    },
+    {
+      "name": "steam_mafile_save_failed",
+      "value": "Steam 令牌保存失败，请重试。"
+    },
+    {
+      "name": "steam_session_login",
+      "value": "登录以更新 Steam 会话"
+    },
+    {
+      "name": "steam_session_intro",
+      "value": "登录同一个 Steam 账号，更新此验证器的会话。"
+    },
+    {
+      "name": "steam_session_account_mismatch",
+      "value": "登录的 Steam 账号与已保存的验证器不匹配。"
+    },
+    {
+      "name": "steam_qr_review_title",
+      "value": "确认 Steam 登录请求"
+    },
+    {
+      "name": "steam_qr_review_details",
+      "value": "设备：%s\n地点：%s"
+    },
+    {
+      "name": "steam_qr_unknown_detail",
+      "value": "未知"
+    },
+    {
       "name": "steam_export_mafile_warning",
-      "value": "maFile 包含可直接生成验证码与交易确认签名的密钥。请只保存到可信位置，切勿分享或上传。"
+      "value": "maFile 明文包含验证器密钥，也可能包含 Steam 会话凭证。请仅保存到可信位置并妥善保管。"
     },
     {
       "name": "steam_export_mafile_confirm",

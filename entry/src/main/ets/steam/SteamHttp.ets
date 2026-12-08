@@ -158,7 +158,7 @@ export class SteamTransport {
   /** POST form（GenerateAccessTokenForApp 等 WebAPI） */
   async postForm(url: string, pairs: string[], accessToken: string, context: string): Promise<string> {
     const spec = new HttpRequestSpec();
-    spec.url = accessToken.length > 0 ? `${url}?access_token=${accessToken}` : url;
+    spec.url = accessToken.length > 0 ? `${url}?access_token=${encodeURIComponent(accessToken)}` : url;
     spec.method = 'POST';
     const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' };
     spec.headers = headers;
@@ -172,7 +172,7 @@ export class SteamTransport {
   /** POST protobuf（IAuthenticationService / ITwoFactorService） */
   async postProto(url: string, payload: Uint8Array, accessToken: string, context: string): Promise<Uint8Array> {
     const spec = new HttpRequestSpec();
-    spec.url = accessToken.length > 0 ? `${url}?access_token=${accessToken}` : url;
+    spec.url = accessToken.length > 0 ? `${url}?access_token=${encodeURIComponent(accessToken)}` : url;
     spec.method = 'POST';
     const headers: Record<string, string> = {
       'Content-Type': 'application/x-www-form-urlencoded',

@@ -233,7 +233,7 @@ export default function tokenStoreTest() {
       expect(migrationDone()).assertTrue();
     });
 
-    it('steam_token_load_keeps_secrets_without_migration_writes', 0, async () => {
+    it('steam_token_load_migrates_legacy_kv_secrets', 0, async () => {
       const kv = new MemoryTokenKv();
       const secrets = new MemorySecretStore();
       const named = new MemoryNamedSecretStore();
@@ -253,10 +253,11 @@ export default function tokenStoreTest() {
       setMigrationDone(false);
 
       await store.LoadTokenByDataBase();
-      // 非 mafile 路径：load 回填（ASSET 空 → 保留内存值），不触发迁移写
-      expect(named.upsertCalls.length).assertEqual(0);
+      expect(named.upsertCalls.length).assertEqual(2);
+      expect(kv.entries.get(`${TOKEN_PREFIX}steam1`)?.includes('identity_x')).assertFalse();
       const tokens = await store.getTokens();
       expect(tokens[0].TokenType).assertEqual(otpType.Steam);
+      expect(tokens[0].SteamAuth?.identitySecret).assertEqual('identity_x');
     });
 
     it('updateToken_new_token_appended_with_next_rank_and_secret_written', 0, async () => {
@@ -454,7 +455,7 @@ export default function tokenStoreTest() {
       await store.updateToken(steamToken);
 
       // Steam 凭证进 ASSET（别名分片语义由 SteamSecretStore 套件覆盖）
-      expect(named.upsertCalls.length).assertEqual(3);
+      expect(named.upsertCalls.length).assertEqual(2);
       // 内存对象保留明文
       const tokens = await store.getTokens();
       const memAuth = tokens[0].SteamAuth;
@@ -491,9 +492,9 @@ export default function tokenStoreTest() {
       expect(tokens[0].RankScore).assertEqual(0);
       expect(tokens[1].TokenUUID).assertEqual('d');
       expect(tokens[1].RankScore).assertEqual(1);
-      // 被删令牌的密钥从 ASSET 与 Steam 存储清除（Steam 每令牌 id+rev 两个别名）
+      // 普通令牌无需访问 Steam ASSET 别名。
       expect(secrets.removeCalls.length).assertEqual(2);
-      expect(named.removeCalls.length).assertEqual(4);
+      expect(named.removeCalls.length).assertEqual(0);
     });
 
     it('deleteTokens_unknown_uuids_is_noop', 0, async () => {
@@ -582,6 +583,46 @@ export default function tokenStoreTest() {
       await store.moveTokenToGroup('u1', '');
       tokens = await store.getTokens();
       expect(tokens[0].TokenGroupId).assertEqual('');
+    });
+
+    it('moveTokenToGroup_retries_legacy_steam_migration_before_writing_kv', 0, async () => {
+      const kv = new MemoryTokenKv();
+      const named = new MemoryNamedSecretStore();
+      const steamStore = SteamSecretStore.getInstance();
+      steamStore.useBackendForTest(named);
+      const token = makeToken('steam-legacy-group', 'shared_secret', 0, otpType.Steam);
+      const auth = new SteamAuth();
+      auth.refreshToken = 'legacy_refresh_fixture';
+      token.SteamAuth = auth;
+      putTokenInKv(kv, token);
+      const key = `${TOKEN_PREFIX}${token.TokenUUID}`;
+      const rawBefore = kv.entries.get(key);
+      named.failUpsertFor.add(`opt_steam_sec_${token.TokenUUID}_bundle_1_0`);
+
+      const store = TokenStore.getInstance();
+      store.useBackendsForTest(kv, new MemorySecretStore(), steamStore);
+      TokenGroupStore.getInstance().useKvBackendForTest(kv);
+      setMigrationDone(true);
+      await store.LoadTokenByDataBase();
+      TokenGroupStore.getInstance().state.groups = [new TokenGroup('g1', 'Work')];
+
+      let threw = false;
+      try {
+        await store.moveTokenToGroup(token.TokenUUID, 'g1');
+      } catch (e) {
+        threw = (e as Error).message === 'Could not save Steam credentials to ASSET';
+      }
+      expect(threw).assertTrue();
+      expect(kv.entries.get(key)).assertEqual(rawBefore);
+      expect((await store.getTokens())[0].TokenGroupId).assertEqual('');
+
+      named.failUpsertFor.clear();
+      await store.moveTokenToGroup(token.TokenUUID, 'g1');
+      expect((kv.entries.get(key) ?? '').includes(auth.refreshToken)).assertFalse();
+      await store.LoadTokenByDataBase();
+      const reloaded = (await store.getTokens())[0];
+      expect(reloaded.TokenGroupId).assertEqual('g1');
+      expect(reloaded.SteamAuth?.refreshToken).assertEqual(auth.refreshToken);
     });
 
     it('setTokensFavorite_writes_only_real_changes_and_skips_nfc', 0, async () => {

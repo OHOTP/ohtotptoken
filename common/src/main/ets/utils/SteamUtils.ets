@@ -1,3 +1,10 @@
+export class SteamMaFileSessionData {
+  SteamID: string | number = '';
+  AccessToken: string = '';
+  RefreshToken: string = '';
+  SessionID: string = '';
+}
+
 /**
  * 旧版 mafile 结构（Steam Guard 导出格式）。
  *
@@ -16,7 +23,7 @@ export class maFile {
   public status: number = 0;
   public device_id: string = '';
   public fully_enrolled: boolean = false;
-  public Session: string | null = null;
+  public Session: SteamMaFileSessionData | string | null = null;
 }
 
 export enum ESessionPersistence {

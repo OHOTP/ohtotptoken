@@ -58,7 +58,7 @@ export class LocalBackupFileIo implements BackupTextIo {
     if (this.isCancelled()) { throw new LocalBackupError(LocalBackupFailure.CANCELLED); }
   }
 
-  async readText(uri: string): Promise<string> {
+  async readText(uri: string, maxBytes: number = Number.MAX_SAFE_INTEGER): Promise<string> {
     try {
       this.checkCancelled();
       const fd = await this.port.open(uri, false);
@@ -70,7 +70,7 @@ export class LocalBackupFileIo implements BackupTextIo {
           const buffer = new ArrayBuffer(65536);
           const length = await this.port.read(fd, buffer);
           this.checkCancelled();
-          if (!Number.isInteger(length) || length < 0 || length > buffer.byteLength) {
+          if (!Number.isInteger(length) || length < 0 || length > buffer.byteLength || total + length > maxBytes) {
             throw new LocalBackupError(LocalBackupFailure.READ);
           }
           if (length === 0) { break; }

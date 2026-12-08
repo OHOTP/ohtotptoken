@@ -10,7 +10,7 @@ import { test } from 'node:test';
 function lowerNumericEnum(_match, name, body) {
   let next = 0;
   const fields = body.replace(/\/\*[\s\S]*?\*\//g, '').split(',').filter(part => part.trim()).map(part => {
-    const match = part.trim().match(/^(\w+)(?:\s*=\s*(\d+))?$/);
+    const match = part.trim().match(/^(\w+)(?:\s*=\s*(-?\d+))?$/);
     assert.ok(match, `unsupported enum member: ${part}`);
     if (match[2] !== undefined) next = Number(match[2]);
     return `${JSON.stringify(match[1])}: ${next++}`;
@@ -23,35 +23,17 @@ function source(file) {
     .replace(/enum (\w+)\s*\{([^}]+)\}/g, lowerNumericEnum));
 }
 const code = [
+  'common/src/main/ets/utils/SteamUtils.ets',
   'common/src/main/ets/utils/SteamAuth.ets',
+  'common/src/main/ets/utils/SteamSecretStore.ets',
   'common/src/main/ets/utils/TokenConfig.ets',
   'common/src/main/ets/utils/TokenBatchProgress.ets',
   'common/src/main/ets/utils/TokenKvBatch.ets',
   'common/src/main/ets/utils/KvManager.ets',
   'common/src/main/ets/utils/TokenStore.ets',
   'common/src/main/ets/utils/OtpAuthParser.ets'
-].map(source).join('\n') + `
-// SteamSecretStore 依赖 ASSET（@kit.AssetStoreKit），本 harness 不加载该边界，用桩替代。
-// TokenStore 仅对带 SteamAuth 的令牌调用它；本文件用到的令牌都没有 SteamAuth。
-class SteamSecretStore {
-  static getInstance() {
-    if (!SteamSecretStore.instance) SteamSecretStore.instance = new SteamSecretStore();
-    return SteamSecretStore.instance;
-  }
-  async save() {}
-  async load() {}
-  async remove() {}
-}
-// maFile 定义在 SteamUtils.ets（依赖 @kit.NetworkKit），此处只按字段形状补一个桩
-class maFile {
-  constructor() {
-    this.shared_secret = ''; this.serial_number = ''; this.revocation_code = '';
-    this.uri = ''; this.server_time = 0; this.account_name = ''; this.token_gid = '';
-    this.identity_secret = ''; this.secret_1 = ''; this.status = 0; this.device_id = '';
-    this.fully_enrolled = false; this.Session = null;
-  }
-}
-` + '\n({ KvManager, TokenStore, TokenConfig, TokenConfigVM, copyTokenConfig, otpType, parseOtpAuthUris, TokenBatchStage, SteamAuth });';
+].map(source).join('\n') +
+  '\n({ KvManager, TokenStore, TokenConfig, TokenConfigVM, copyTokenConfig, otpType, parseOtpAuthUris, TokenBatchStage, SteamAuth });';
 const plain = value => JSON.parse(JSON.stringify(value));
 const prefix = '_token_uuid_';
 
@@ -63,6 +45,8 @@ async function fixture(count = 0) {
   const calls = [];
   const events = [];
   const secrets = new Map();
+  const namedSecrets = new Map();
+  let failNamedSecret = '';
   let assetFails = false;
   function check(kind) {
     if (failAt === kind || failAt === `${kind}:${calls.filter(call => call[0] === kind).length}`) {
@@ -121,7 +105,14 @@ async function fixture(count = 0) {
         secrets.set(id, secret); return true;
       },
       removeSecret: async id => { calls.push(['assetDelete', id]); secrets.delete(id); },
-      querySecret: async id => secrets.get(id) ?? null
+      querySecret: async id => secrets.get(id) ?? null,
+      upsertNamedSecret: async (alias, value) => {
+        if (failNamedSecret && alias.endsWith(failNamedSecret)) return false;
+        namedSecrets.set(alias, value);
+        return true;
+      },
+      queryNamedSecret: async alias => namedSecrets.get(alias) ?? null,
+      removeNamedSecret: async alias => { namedSecrets.delete(alias); },
     }) },
     AppStorage: { get: () => context },
     AppPreference: { getPreference: () => true },
@@ -146,12 +137,13 @@ async function fixture(count = 0) {
   await store.initTokenStore();
   calls.length = events.length = 0;
   return {
-    ...api, store, kv, make, calls, events, secrets,
+    ...api, store, kv, make, calls, events, secrets, namedSecrets,
     reset: () => { calls.length = events.length = 0; },
     persisted: () => [...data].filter(([key]) => key.startsWith(prefix)).map(([, value]) => JSON.parse(value))
       .sort((a, b) => a.RankScore - b.RankScore),
     fail: kind => { failAt = kind; },
     failAsset: () => { assetFails = true; },
+    failNamed: suffix => { failNamedSecret = suffix; },
     pauseWrite: promise => { pause = promise; },
     disconnect: () => { kv._kvStore = undefined; }
   };
@@ -686,4 +678,63 @@ test('legacy mafile secrets are stripped from KV too', async () => {
   assert.equal(persisted.SteamMaFile.revocation_code, '');
   assert.equal(persisted.SteamMaFile.secret_1, '');
   assert.equal(persisted.SteamMaFile.account_name, 'u');
+});
+
+test('Steam import survives store reload and metadata changes keep credentials out of KV', async () => {
+  const f = await fixture(1);
+  const token = f.make('steam-imported');
+  token.TokenType = f.otpType.Steam;
+  token.SteamAuth = new f.SteamAuth();
+  Object.assign(token.SteamAuth, {
+    steamid: '76561198000000001',
+    identitySecret: 'identity-fixture',
+    refreshToken: 'refresh-fixture',
+    revocationCode: 'revoke-fixture',
+    sessionId: 'session-fixture',
+    secret1: 'secret-one-fixture',
+    accessToken: 'access-fixture',
+    accessTokenExp: 9999999999
+  });
+  await f.store.updateToken(token);
+  await f.store.setTokenFavorite(token.TokenUUID, true);
+  await f.store.moveTokenToGroup(token.TokenUUID, 'work');
+  await f.store.updateTokenRank(1, 0);
+
+  const serialized = JSON.stringify(f.persisted());
+  for (const field of ['identity', 'refresh', 'revoke', 'session', 'secret-one', 'access']) {
+    assert.equal(serialized.includes(field + '-fixture'), false);
+  }
+  await f.store.LoadTokenByDataBase();
+  const saved = (await f.store.getTokens()).find(item => item.TokenUUID === token.TokenUUID);
+  assert.equal(saved.SteamAuth.steamid, '76561198000000001');
+  assert.equal(saved.SteamAuth.refreshToken, 'refresh-fixture');
+  assert.equal(saved.SteamAuth.secret1, 'secret-one-fixture');
+  assert.equal(saved.SteamAuth.accessToken, '');
+});
+
+test('Steam ASSET or KV failure leaves the previous credentials and token intact', async () => {
+  const f = await fixture();
+  const old = f.make('steam');
+  old.TokenType = f.otpType.Steam;
+  old.SteamAuth = new f.SteamAuth();
+  old.SteamAuth.refreshToken = 'old-fixture';
+  await f.store.updateToken(old);
+  const changed = f.copyTokenConfig(old);
+  changed.SteamAuth.refreshToken = 'new-fixture'.repeat(100);
+  changed.TokenName = 'new name';
+
+  f.failNamed('_bundle_2_1');
+  await assert.rejects(f.store.updateToken(changed), /ASSET/);
+  f.failNamed('');
+  f.fail('commit');
+  await assert.rejects(f.store.updateToken(changed));
+  await f.store.LoadTokenByDataBase();
+  assert.equal((await f.store.getTokens())[0].SteamAuth.refreshToken, 'old-fixture');
+  assert.equal(f.persisted()[0].TokenName, 'steam');
+  assert.equal([...f.namedSecrets.keys()].some(key => key.includes('_bundle_2')), false);
+
+  await f.store.updateToken(changed);
+  await f.store.LoadTokenByDataBase();
+  assert.equal((await f.store.getTokens())[0].SteamAuth.refreshToken, changed.SteamAuth.refreshToken);
+  assert.equal([...f.namedSecrets.keys()].some(key => key.includes('_bundle_1')), false);
 });
