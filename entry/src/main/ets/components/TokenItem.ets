@@ -367,7 +367,7 @@ export struct TokenItem {
   /** 收起态的展开提示：不再占用验证码位置，仅给出可点按的视觉线索。 */
   @Builder
   ExpandIndicator() {
-    SymbolGlyph(this.isExpanded ? $r('sys.symbol.chevron_up_2_circle') : $r('sys.symbol.chevron_down_2_circle'))
+    SymbolGlyph(this.isExpanded ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
       .fontSize(24)
       .fontColor([$r('sys.color.icon_secondary')])
       .padding({ left: $r('sys.float.ohos_id_text_overlay_menu_button_padding_left'), right: $r('sys.float.ohos_id_text_overlay_menu_button_padding_right') })
@@ -480,6 +480,39 @@ export struct TokenItem {
     .alignItems(VerticalAlign.Center)
   }
 
+  /** 展开行内联的「下一个验证码」：字号与当前验证码一致，颜色保持灰色。 */
+  @Builder
+  InlineNextTokenCode() {
+    Row({ space: this.codeGroupSpace(this.token_preference.app_appearance_token_font_size) }) {
+      ForEach(this.tokenCodeGroups(this.TokenNumberNext), (group: string, index: number) => {
+        if (index > 0 && this.token_preference.app_appearance_token_separator === SettingTokenSeparator.DOT) {
+          Circle({
+            width: Math.min(4, this.token_preference.app_appearance_token_font_size * 0.2),
+            height: Math.min(4, this.token_preference.app_appearance_token_font_size * 0.2)
+          })
+            .fill($r('app.color.str_gray'))
+        }
+        Text(group)
+          .textAlign(TextAlign.End)
+          .textOverflow({ overflow: TextOverflow.MARQUEE })
+          .maxLines(1)
+          .fontColor($r('app.color.str_gray'))
+          .fontSize(this.token_preference.app_appearance_token_font_size)
+          .fontWeight(this.token_preference.app_appearance_token_font_weight)
+          .fontFamily(AppFonts.CODE_FONT)
+      }, (group: string, index: number) => `${index}:${group}`)
+    }
+    .alignItems(VerticalAlign.Center)
+  }
+
+  /** 当前码与下一个码之间的右箭头，灰色、字号与验证码一致。 */
+  @Builder
+  NextTokenArrow() {
+    SymbolGlyph($r('sys.symbol.arrow_right'))
+      .fontSize(this.token_preference.app_appearance_token_font_size)
+      .fontColor([$r('app.color.str_gray')])
+  }
+
   @Builder
   TokenCodeBuilder() {
     Column() {
@@ -570,26 +603,17 @@ export struct TokenItem {
   ExpandedCodeRow() {
     Row({ space: 12 }) {
       Column() {
-        Row() {
-          this.CurrentTokenCode()
-        }
-          .gesture(
-            LongPressGesture()
-              .onAction(() => {
-                copyText(this.TokenNumber, `token ${this.TokenNumber} `+ this.getUIContext().getHostContext()?.resourceManager.getStringSync($r('app.string.token_copied').id));
-              })
-          )
-        if (this.Config.TokenType !== otpType.HOTP && this.Config.TokenType !== otpType.NFC_external &&
-          this.token_preference.app_appearance_token_progress_type === SettingTokenProgressType.LINEAR) {
-          Progress({ value: this.TokenLeftPeriod, total: this.Config.TokenPeriod, type: ProgressType.Linear })
-            .style({ strokeWidth: 3 })
-            .width('100%')
-            .margin({ top: 4, bottom: 1 })
-            .color(this.TokenLeftPeriod <= this.token_color_change_threshold ?
-              this.token_progress_color_near_next :
-              this.token_progress_color_normal)
-        }
         if (this.Config.TokenType == otpType.HOTP) {
+          // HOTP 保持现状：当前码在上，计数器与下一个码在下，不参与「当前 → 下一个」布局。
+          Row() {
+            this.CurrentTokenCode()
+          }
+            .gesture(
+              LongPressGesture()
+                .onAction(() => {
+                  copyText(this.TokenNumber, `token ${this.TokenNumber} `+ this.getUIContext().getHostContext()?.resourceManager.getStringSync($r('app.string.token_copied').id));
+                })
+            )
           Row() {
             Text(this.TokenCounter + (this.token_preference.app_appearance_show_next_token_enable ? ":" : ""))
               .textAlign(TextAlign.Start)
@@ -601,9 +625,34 @@ export struct TokenItem {
               this.NextTokenCode()
             }
           }
-        } else if (this.Config.TokenType !== otpType.NFC_external &&
-          this.token_preference.app_appearance_show_next_token_enable) {
-          this.NextTokenCode()
+        } else {
+          Row({ space: 8 }) {
+            Row() {
+              this.CurrentTokenCode()
+            }
+              .gesture(
+                LongPressGesture()
+                  .onAction(() => {
+                    copyText(this.TokenNumber, `token ${this.TokenNumber} `+ this.getUIContext().getHostContext()?.resourceManager.getStringSync($r('app.string.token_copied').id));
+                  })
+              )
+            if (this.Config.TokenType !== otpType.NFC_external &&
+              this.token_preference.app_appearance_show_next_token_enable) {
+              this.NextTokenArrow()
+              this.InlineNextTokenCode()
+            }
+          }
+          .alignItems(VerticalAlign.Center)
+        }
+        if (this.Config.TokenType !== otpType.HOTP && this.Config.TokenType !== otpType.NFC_external &&
+          this.token_preference.app_appearance_token_progress_type === SettingTokenProgressType.LINEAR) {
+          Progress({ value: this.TokenLeftPeriod, total: this.Config.TokenPeriod, type: ProgressType.Linear })
+            .style({ strokeWidth: 3 })
+            .width('100%')
+            .margin({ top: 4, bottom: 1 })
+            .color(this.TokenLeftPeriod <= this.token_color_change_threshold ?
+              this.token_progress_color_near_next :
+              this.token_progress_color_normal)
         }
       }
       .layoutWeight(1)
