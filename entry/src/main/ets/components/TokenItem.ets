@@ -827,10 +827,22 @@ export struct TokenItem {
     .onClick(() => {
       if (this.multiSelectMode && !this.multiSelectBusy) {
         this.onToggleSelection(this.Config);
-      } else if (this.selectionMode && !sort) {
-        this.Select(this.Config);
-      } else if (!sort && this.hideTokenMode) {
+        return;
+      }
+      if (sort) {
+        return;
+      }
+      if (this.hideTokenMode) {
+        // 分栏（PC 两栏）模式下 selectionMode 为 true：点按既要选中（右侧详情），
+        // 也要展开/收起验证码，否则分栏模式里无法展开（issue #226）。
+        if (this.selectionMode) {
+          this.Select(this.Config);
+        }
         this.toggleExpanded();
+        return;
+      }
+      if (this.selectionMode) {
+        this.Select(this.Config);
       }
     })
   }
