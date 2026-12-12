@@ -789,7 +789,7 @@ export struct TokenItem {
    * 卡片内部内容边距固定为 0（图标/验证码 builder 自带少量间距）
    */
   @Builder
-  TokenRowContent(sort: boolean) {
+  TokenRowContent(sort: boolean, showExpandHint: boolean = true) {
     Row() {
       this.TokenIconBuilder()
       Column() {
@@ -813,7 +813,10 @@ export struct TokenItem {
       } else if (sort) {
         this.TokenSortIconBuilder()
       } else if (this.hideTokenMode) {
-        this.ExpandIndicator()
+        // 长按预览复用同一行，但不需要展开/折叠提示。
+        if (showExpandHint) {
+          this.ExpandIndicator()
+        }
       } else {
         this.TokenCodeBuilder()
       }
@@ -877,7 +880,7 @@ export struct TokenItem {
   @LocalBuilder
   TokenMenuPreview() {
     Column() {
-      this.TokenRowContent(false)
+      this.TokenRowContent(false, false)
       Divider()
         .color($r('sys.color.comp_divider'))
         .strokeWidth(0.5)
