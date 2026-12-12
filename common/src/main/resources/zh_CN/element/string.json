@@ -1264,6 +1264,22 @@
       "value": "布局"
     },
     {
+      "name": "hidden_token_style",
+      "value": "隐藏令牌形态"
+    },
+    {
+      "name": "hidden_token_style_expand",
+      "value": "展开卡片"
+    },
+    {
+      "name": "hidden_token_style_tap",
+      "value": "点按显示"
+    },
+    {
+      "name": "hidden_token_style_desc",
+      "value": "「展开卡片」点按后向下展开验证码；「点按显示」在原位置以灰点遮挡，点按卡片才显示验证码（旧版形态）。"
+    },
+    {
       "name": "hidden_token_type",
       "value": "隐藏令牌类型"
     },

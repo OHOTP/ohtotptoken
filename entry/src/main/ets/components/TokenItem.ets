@@ -1,5 +1,5 @@
-import { dialogSystemMaterial, TokenGroup, TokenGroupStore, showSnackBar, SnackBarNotifyType,
-  ExpandedTokenState, ExpandedTokenStore } from 'common';
+import { dialogSystemMaterial, SettingHiddenTokenStyle, SettingHiddenTokenType, TokenGroup, TokenGroupStore,
+  showSnackBar, SnackBarNotifyType, ExpandedTokenState, ExpandedTokenStore } from 'common';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { nowUnixSeconds, otpType, TokenConfig } from 'common';
@@ -22,6 +22,9 @@ import { canRevokeSteamAuthenticator, canUseSteamAccountFeatures, steamApproveQr
   steamConfirmRevoke } from '../utils/SteamActions';
 
 let tkStore = TokenStore.getInstance();
+
+/** 「点按显示」形态下各令牌的揭示状态（按 UUID 记录，列表回收重建后仍保留） */
+const tokenRevealedMap: Map<string, boolean> = new Map<string, boolean>();
 
 @Preview
 @ComponentV2
@@ -48,6 +51,8 @@ export struct TokenItem {
   @Local btn_hotp_clicked: number = 0;
   // 安全隐藏模式的展开态由全局状态驱动：任一时刻最多一个令牌展开。
   @Local expandedState: ExpandedTokenState = ExpandedTokenStore.getInstance().state;
+  // 「点按显示」形态下的本卡揭示状态（按 UUID 记录，LazyForEach 回收后仍可恢复）
+  @Local revealed: boolean = false;
   @Local previewDetailsVisible: boolean = false;
   @Local debugModeIsOn: boolean = AppPreference.getPreference(PREF_KEYS.DEBUG_MODE_ON) as boolean;
   @Local tokenCodeOpacity: number = 1;
@@ -91,6 +96,18 @@ export struct TokenItem {
   @Computed
   get isExpanded(): boolean {
     return this.Config.TokenUUID !== '' && this.expandedState.uuid === this.Config.TokenUUID;
+  }
+
+  /** 隐藏令牌形态：展开卡片（默认）/ 点按显示（旧版灰点） */
+  @Computed
+  get hiddenTokenStyle(): number {
+    return this.token_preference.app_appearance_hidden_token_style ?? SettingHiddenTokenStyle.EXPAND;
+  }
+
+  /** 是否使用「点按显示」形态 */
+  @Computed
+  get tapRevealStyle(): boolean {
+    return this.hiddenTokenStyle === SettingHiddenTokenStyle.TAP_REVEAL;
   }
 
   @Computed
@@ -208,6 +225,8 @@ export struct TokenItem {
   }
 
   aboutToAppear(): void {
+    // 恢复「点按显示」形态下的揭示状态（LazyForEach 回收重建后仍然保留）
+    this.revealed = tokenRevealedMap.get(this.Config.TokenUUID) ?? false;
     this.onTimestampChangedHandler = (timestamp: number, force: boolean): void => this.onTimestampChanged(timestamp, force);
     // 使用 AppStorage 获取的 context 注册事件，避免 aboutToAppear 阶段调用 getUIContext()
     this.appCtx.eventHub?.on(EVENT_NAMES.TIMESTAMP_CHANGED, this.onTimestampChangedHandler);
@@ -371,6 +390,41 @@ export struct TokenItem {
       .fontSize(24)
       .fontColor([$r('sys.color.icon_secondary')])
       .padding({ left: $r('sys.float.ohos_id_text_overlay_menu_button_padding_left'), right: $r('sys.float.ohos_id_text_overlay_menu_button_padding_right') })
+  }
+
+  /** 「点按显示」形态下的灰色圆点 */
+  @Builder
+  HiddenTokenDot(size: number) {
+    Circle({ width: size, height: size })
+      .fill(Color.Gray)
+  }
+
+  /** 旧版隐藏形态：按设置显示 4 个或 6 个灰色圆点 */
+  @Builder
+  HiddenTokenDots() {
+    if (this.token_preference.app_appearance_hidden_token_type === SettingHiddenTokenType.COMPACT) {
+      Row({ space: 6 }) {
+        this.HiddenTokenDot(8)
+        this.HiddenTokenDot(8)
+        this.HiddenTokenDot(8)
+        this.HiddenTokenDot(8)
+      }
+      .padding({ left: $r('sys.float.ohos_id_text_overlay_menu_button_padding_left'), right: $r('sys.float.ohos_id_text_overlay_menu_button_padding_right') })
+    } else {
+      Row({ space: 10 }) {
+        Row({ space: 4 }) {
+          this.HiddenTokenDot(6)
+          this.HiddenTokenDot(6)
+          this.HiddenTokenDot(6)
+        }
+        Row({ space: 4 }) {
+          this.HiddenTokenDot(6)
+          this.HiddenTokenDot(6)
+          this.HiddenTokenDot(6)
+        }
+      }
+      .padding({ left: $r('sys.float.ohos_id_text_overlay_menu_button_padding_left'), right: $r('sys.float.ohos_id_text_overlay_menu_button_padding_right') })
+    }
   }
 
   @Builder
@@ -732,7 +786,7 @@ export struct TokenItem {
           // 选中时内容层透明，让 HdsListItem 的系统选中背板透出。
           Column() {
             this.TokenRowContent(false)
-            if (this.hideTokenMode && this.isExpanded) {
+            if (this.hideTokenMode && !this.tapRevealStyle && this.isExpanded) {
               this.ExpandedCodeRow()
             }
           }
@@ -741,7 +795,7 @@ export struct TokenItem {
         } else {
           Column() {
             this.TokenRowContent(false)
-            if (this.hideTokenMode && this.isExpanded) {
+            if (this.hideTokenMode && !this.tapRevealStyle && this.isExpanded) {
               this.ExpandedCodeRow()
             }
           }
@@ -814,7 +868,14 @@ export struct TokenItem {
         this.TokenSortIconBuilder()
       } else if (this.hideTokenMode) {
         // 长按预览复用同一行，但不需要展开/折叠提示。
-        if (showExpandHint) {
+        if (this.tapRevealStyle) {
+          // 旧版形态：未揭示时显示灰色圆点，揭示后在原位置显示验证码
+          if (this.revealed) {
+            this.TokenCodeBuilder()
+          } else {
+            this.HiddenTokenDots()
+          }
+        } else if (showExpandHint) {
           this.ExpandIndicator()
         }
       } else {
@@ -838,7 +899,11 @@ export struct TokenItem {
         if (this.selectionMode) {
           this.Select(this.Config);
         }
-        this.toggleExpanded();
+        if (this.tapRevealStyle) {
+          this.toggleRevealed();
+        } else {
+          this.toggleExpanded();
+        }
         return;
       }
       if (this.selectionMode) {
@@ -854,6 +919,12 @@ export struct TokenItem {
     this.getUIContext().animateTo({ duration: 220, curve: Curve.EaseInOut }, () => {
       store.setExpanded(target);
     });
+  }
+
+  /** 「点按显示」形态：在原位置切换验证码可见性（按 UUID 记忆，列表回收后仍保留）。 */
+  private toggleRevealed(): void {
+    this.revealed = !this.revealed;
+    tokenRevealedMap.set(this.Config.TokenUUID, this.revealed);
   }
 
   @Builder

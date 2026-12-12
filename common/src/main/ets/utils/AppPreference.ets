@@ -119,6 +119,8 @@ export enum PREF_KEYS {
   APPEARANCE_ITEM_RADIUS = 'app_appearance_item_radius',
   /** 隐藏令牌样式（紧凑/标准） */
   APPEARANCE_HIDDEN_TOKEN_TYPE = 'app_appearance_hidden_token_type',
+  /** 隐藏令牌形态（展开卡片 / 点按显示） */
+  APPEARANCE_HIDDEN_TOKEN_STYLE = 'app_appearance_hidden_token_style',
   /** 令牌倒计时进度条样式 */
   APPEARANCE_TOKEN_PROGRESS_TYPE = 'app_appearance_token_progress_type',
   /** Logo大小 */
@@ -286,6 +288,22 @@ export const AVAILABLE_HIDDEN_TOKEN_TYPES: EnumSelectOption[] = [
 ];
 
 /**
+ * 隐藏令牌形态（开启「隐藏令牌」时卡片的表现方式）。
+ */
+export enum SettingHiddenTokenStyle {
+  /** 卡片默认收起，点按向下展开验证码（当前默认） */
+  EXPAND = 0,
+  /** 原位置显示灰色圆点，点按卡片在原位置显示验证码（旧版形态） */
+  TAP_REVEAL = 1,
+}
+
+/** 隐藏令牌形态选项 */
+export const AVAILABLE_HIDDEN_TOKEN_STYLES: EnumSelectOption[] = [
+  { label: $r('app.string.hidden_token_style_expand'), value: SettingHiddenTokenStyle.EXPAND },
+  { label: $r('app.string.hidden_token_style_tap'), value: SettingHiddenTokenStyle.TAP_REVEAL },
+];
+
+/**
  * 令牌倒计时进度条样式，值与 ArkUI ProgressType 保持一致。
  */
 export enum SettingTokenProgressType {
@@ -374,6 +392,7 @@ export class TokenPreference {
   @Trace app_appearance_item_space = 10;
   @Trace app_appearance_item_radius = 16;
   @Trace app_appearance_hidden_token_type: number = SettingHiddenTokenType.STANDARD;
+  @Trace app_appearance_hidden_token_style: number = SettingHiddenTokenStyle.EXPAND;
   @Trace app_appearance_token_progress_type: number = SettingTokenProgressType.LINEAR;
   @Trace app_appearance_logo_size = 40;
   @Trace app_appearance_logo_background = false;
@@ -587,6 +606,8 @@ export class AppPreference {
     [PREF_KEYS.APPEARANCE_ITEM_RADIUS, 16],
     // 隐藏令牌样式默认标准（6个小圆点）
     [PREF_KEYS.APPEARANCE_HIDDEN_TOKEN_TYPE, SettingHiddenTokenType.STANDARD],
+    // 隐藏令牌形态默认「展开卡片」（点按向下展开验证码）
+    [PREF_KEYS.APPEARANCE_HIDDEN_TOKEN_STYLE, SettingHiddenTokenStyle.EXPAND],
     // 令牌倒计时默认使用线性进度条
     [PREF_KEYS.APPEARANCE_TOKEN_PROGRESS_TYPE, SettingTokenProgressType.LINEAR],
     [PREF_KEYS.APPEARANCE_LOGO_SIZE, 40],
@@ -716,6 +737,8 @@ export class AppPreference {
     token_appearance.app_appearance_item_radius = AppPreference.getPreference(PREF_KEYS.APPEARANCE_ITEM_RADIUS) as number;
     token_appearance.app_appearance_hidden_token_type =
       AppPreference.getPreference(PREF_KEYS.APPEARANCE_HIDDEN_TOKEN_TYPE) as number;
+    token_appearance.app_appearance_hidden_token_style =
+      AppPreference.getPreference(PREF_KEYS.APPEARANCE_HIDDEN_TOKEN_STYLE) as number;
     token_appearance.app_appearance_token_progress_type =
       AppPreference.getPreference(PREF_KEYS.APPEARANCE_TOKEN_PROGRESS_TYPE) as number;
     token_appearance.app_appearance_logo_size = AppPreference.getPreference(PREF_KEYS.APPEARANCE_LOGO_SIZE) as number;
