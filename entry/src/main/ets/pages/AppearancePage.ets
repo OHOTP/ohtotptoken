@@ -7,6 +7,7 @@ import { SubItemToggle } from '../components/SubItemToggle';
 import { TokenItem } from '../components/TokenItem';
 import { PageScaffold } from '../components/PageScaffold';
 import { AppPreference, TokenPreference, EVENT_NAMES, PREF_KEYS,
+  AVAILABLE_HIDDEN_TOKEN_STYLES, ExpandedTokenStore, SettingHiddenTokenStyle,
   SettingTokenProgressType, AVAILABLE_TOKEN_PROGRESS_TYPES,
   AVAILABLE_TOKEN_SEPARATORS } from 'common';
 import { nowUnixSeconds, otpType, TokenConfig } from 'common';
@@ -187,6 +188,23 @@ export struct AppearancePage {
                   onChange: (value: number) => {
                     AppPreference.setPreference(PREF_KEYS.APPEARANCE_TOKEN_SEPARATOR, value);
                     this.token_preference.app_appearance_token_separator = value;
+                  }
+                })
+
+                SubItemDivider()
+
+                // 隐藏令牌形态：切换「展开卡片」与旧版「点按显示」，持久化到偏好
+                SubItemEnumSelect({
+                  icon: $r('sys.symbol.eye_slash'),
+                  title: $r('app.string.hidden_token_style'),
+                  options: AVAILABLE_HIDDEN_TOKEN_STYLES,
+                  selected: this.token_preference.app_appearance_hidden_token_style ?? SettingHiddenTokenStyle.EXPAND,
+                  description: $r('app.string.hidden_token_style_desc'),
+                  onChange: (value: number) => {
+                    AppPreference.setPreference(PREF_KEYS.APPEARANCE_HIDDEN_TOKEN_STYLE, value);
+                    this.token_preference.app_appearance_hidden_token_style = value;
+                    // 切换形态后清掉残留的展开态，避免切回「展开卡片」时卡片意外处于展开
+                    ExpandedTokenStore.getInstance().setExpanded('');
                   }
                 })
 
