@@ -589,7 +589,11 @@ test('list bulk refresh replaces keys only for changed token objects and reloads
   const start = listSource.indexOf('  onTokensChange(');
   const end = listSource.indexOf('\n  }', start) + 4;
   const fn = stripTypeScriptTypes(listSource.slice(start, end).replace('  onTokensChange(', 'function onTokensChange('));
-  const handle = runInNewContext(fn + '\nonTokensChange;', { TokenConfigVM: f.TokenConfigVM });
+  // onTokensChange 现在还会清理展开态，沙箱需要同名桩件
+  const handle = runInNewContext(fn + '\nonTokensChange;', {
+    TokenConfigVM: f.TokenConfigVM,
+    ExpandedTokenStore: { getInstance: () => ({ clearIfMissing: () => {} }) }
+  });
   let rows = (await f.store.getTokens()).map(token => new f.TokenConfigVM(token));
   const oldKeys = rows.map(row => row.objid);
   let reloads = 0;
