@@ -6,8 +6,9 @@ import { SubItemDivider } from '../components/SubItemDivider';
 import { SubItemToggle } from '../components/SubItemToggle';
 import { TokenItem } from '../components/TokenItem';
 import { PageScaffold } from '../components/PageScaffold';
-import { AppPreference, TokenPreference, EVENT_NAMES, PREF_KEYS, SettingHiddenTokenType,
-  SettingTokenProgressType, AVAILABLE_HIDDEN_TOKEN_TYPES, AVAILABLE_TOKEN_PROGRESS_TYPES,
+import { AppPreference, TokenPreference, EVENT_NAMES, PREF_KEYS,
+  AVAILABLE_HIDDEN_TOKEN_STYLES, ExpandedTokenStore, SettingHiddenTokenStyle,
+  SettingTokenProgressType, AVAILABLE_TOKEN_PROGRESS_TYPES,
   AVAILABLE_TOKEN_SEPARATORS } from 'common';
 import { nowUnixSeconds, otpType, TokenConfig } from 'common';
 import { systemDateTime } from '@kit.BasicServicesKit';
@@ -192,6 +193,23 @@ export struct AppearancePage {
 
                 SubItemDivider()
 
+                // 隐藏令牌形态：切换「展开卡片」与旧版「点按显示」，持久化到偏好
+                SubItemEnumSelect({
+                  icon: $r('sys.symbol.eye_slash'),
+                  title: $r('app.string.hidden_token_style'),
+                  options: AVAILABLE_HIDDEN_TOKEN_STYLES,
+                  selected: this.token_preference.app_appearance_hidden_token_style ?? SettingHiddenTokenStyle.EXPAND,
+                  description: $r('app.string.hidden_token_style_desc'),
+                  onChange: (value: number) => {
+                    AppPreference.setPreference(PREF_KEYS.APPEARANCE_HIDDEN_TOKEN_STYLE, value);
+                    this.token_preference.app_appearance_hidden_token_style = value;
+                    // 切换形态后清掉残留的展开态，避免切回「展开卡片」时卡片意外处于展开
+                    ExpandedTokenStore.getInstance().setExpanded('');
+                  }
+                })
+
+                SubItemDivider()
+
                 SubItemSlider({
                   icon: $r('sys.symbol.slider_horizontal_2'),
                   title: $r('app.string.token_item_function_slider'),
@@ -217,20 +235,6 @@ export struct AppearancePage {
 
             ListItem() {
               SettingItem({ title: $r('app.string.custom_layout') }) {
-                SubItemEnumSelect({
-                  icon: $r('sys.symbol.circle_lefthalf_inset_filled'),
-                  title: $r('app.string.hidden_token_type'),
-                  options: AVAILABLE_HIDDEN_TOKEN_TYPES,
-                  selected: this.token_preference.app_appearance_hidden_token_type ?? SettingHiddenTokenType.STANDARD,
-                  description: $r('app.string.hidden_token_type_desc'),
-                  onChange: (value: number) => {
-                    AppPreference.setPreference(PREF_KEYS.APPEARANCE_HIDDEN_TOKEN_TYPE, value);
-                    this.token_preference.app_appearance_hidden_token_type = value;
-                  }
-                })
-
-                SubItemDivider()
-
                 SubItemEnumSelect({
                   icon: $r('sys.symbol.arrow_counterclockwise_clock'),
                   title: $r('app.string.token_progress_type'),

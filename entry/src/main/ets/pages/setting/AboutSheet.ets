@@ -65,7 +65,7 @@ export struct AboutSheet {
   private versionCodeText: string = '';
   private contactEmail: string = 'enbinli@outlook.com';
   private contributors: string =
-    '@Solidfaker, @eveloki, @lsxuan12138, @TomStilson, @tomygin, @wulongshe, @ShigureMoe';
+    '@Solidfaker, @eveloki, @lsxuan12138, @TomStilson, @tomygin, @wulongshe, @ShigureMoe, @AheadAlot, @domainname';
   private ossEntries: OssEntry[] = [
     { name: 'libcotp', repoPath: 'paolostivanin/libcotp', url: EXTERNAL_URLS.OSS_LIBCOTP },
     { name: 'TOTP-MCU', repoPath: 'Netthaw/TOTP-MCU', url: EXTERNAL_URLS.OSS_TOTP_MCU },

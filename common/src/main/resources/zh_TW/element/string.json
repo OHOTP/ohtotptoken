@@ -1264,6 +1264,22 @@
       "value": "佈局"
     },
     {
+      "name": "hidden_token_style",
+      "value": "隱藏令牌形態"
+    },
+    {
+      "name": "hidden_token_style_expand",
+      "value": "展開卡片"
+    },
+    {
+      "name": "hidden_token_style_tap",
+      "value": "點按顯示"
+    },
+    {
+      "name": "hidden_token_style_desc",
+      "value": "「展開卡片」點按後向下展開驗證碼；「點按顯示」在原位置以灰點遮擋，點按卡片才顯示驗證碼（舊版形態）。"
+    },
+    {
       "name": "hidden_token_type",
       "value": "隱藏權杖類型"
     },

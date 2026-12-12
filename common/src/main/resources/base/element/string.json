@@ -1256,6 +1256,22 @@
       "value": "Layout"
     },
     {
+      "name": "hidden_token_style",
+      "value": "Hidden token style"
+    },
+    {
+      "name": "hidden_token_style_expand",
+      "value": "Expand card"
+    },
+    {
+      "name": "hidden_token_style_tap",
+      "value": "Tap to reveal"
+    },
+    {
+      "name": "hidden_token_style_desc",
+      "value": "\"Expand card\" opens the code in a new row below the card; \"Tap to reveal\" keeps the code in place, masked by dots until you tap the card (legacy style)."
+    },
+    {
       "name": "hidden_token_type",
       "value": "Hidden Token Style"
     },

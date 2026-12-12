@@ -1,11 +1,12 @@
-import { dialogSystemMaterial, TokenGroup, TokenGroupStore, showSnackBar, SnackBarNotifyType } from 'common';
+import { dialogSystemMaterial, SettingHiddenTokenStyle, SettingHiddenTokenType, TokenGroup, TokenGroupStore,
+  showSnackBar, SnackBarNotifyType, ExpandedTokenState, ExpandedTokenStore } from 'common';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { nowUnixSeconds, otpType, TokenConfig } from 'common';
 import { convertToken2URI, copyText, generateOTP } from 'common';
 import { TokenIcon } from 'uikit';
 import { SteamUtils } from 'common';
-import { AppPreference, TokenPreference, EVENT_NAMES, PREF_KEYS, SettingHiddenTokenType,
+import { AppPreference, TokenPreference, EVENT_NAMES, PREF_KEYS,
   SettingTokenProgressType, SettingTokenSeparator } from 'common';
 import { AppStorageV2, curves, SymbolGlyphModifier } from '@kit.ArkUI';
 import { QRCodeDialog } from 'uikit';
@@ -20,8 +21,10 @@ import { NfcSessionTokens } from '../oath/NfcSessionTokens';
 import { canRevokeSteamAuthenticator, canUseSteamAccountFeatures, steamApproveQrLogin,
   steamConfirmRevoke } from '../utils/SteamActions';
 
-let current_token_hide_map: Map<string, boolean> = new Map();
 let tkStore = TokenStore.getInstance();
+
+/** 「点按显示」形态下各令牌的揭示状态（按 UUID 记录，列表回收重建后仍保留） */
+const tokenRevealedMap: Map<string, boolean> = new Map<string, boolean>();
 
 @Preview
 @ComponentV2
@@ -46,7 +49,10 @@ export struct TokenItem {
   @Local TokenCounter: string = '0';
   @Local TokenLeftPeriod: number = 0;
   @Local btn_hotp_clicked: number = 0;
-  @Local TokenHide: boolean = current_token_hide_map[this.Config.TokenUUID] ?? true;
+  // 安全隐藏模式的展开态由全局状态驱动：任一时刻最多一个令牌展开。
+  @Local expandedState: ExpandedTokenState = ExpandedTokenStore.getInstance().state;
+  // 「点按显示」形态下的本卡揭示状态（按 UUID 记录，LazyForEach 回收后仍可恢复）
+  @Local revealed: boolean = false;
   @Local previewDetailsVisible: boolean = false;
   @Local debugModeIsOn: boolean = AppPreference.getPreference(PREF_KEYS.DEBUG_MODE_ON) as boolean;
   @Local tokenCodeOpacity: number = 1;
@@ -78,6 +84,30 @@ export struct TokenItem {
   @Computed
   get is_dark_mode() {
     return this.window.ColorMode == ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+  }
+
+  /** 是否处于「安全隐藏」模式：验证码默认收起，点按卡片后向下展开。 */
+  @Computed
+  get hideTokenMode() {
+    return this.token_preference.app_safety_hide_token_enable;
+  }
+
+  /** 当前卡片是否为全局唯一展开的那一张。 */
+  @Computed
+  get isExpanded(): boolean {
+    return this.Config.TokenUUID !== '' && this.expandedState.uuid === this.Config.TokenUUID;
+  }
+
+  /** 隐藏令牌形态：展开卡片（默认）/ 点按显示（旧版灰点） */
+  @Computed
+  get hiddenTokenStyle(): number {
+    return this.token_preference.app_appearance_hidden_token_style ?? SettingHiddenTokenStyle.EXPAND;
+  }
+
+  /** 是否使用「点按显示」形态 */
+  @Computed
+  get tapRevealStyle(): boolean {
+    return this.hiddenTokenStyle === SettingHiddenTokenStyle.TAP_REVEAL;
   }
 
   @Computed
@@ -195,6 +225,8 @@ export struct TokenItem {
   }
 
   aboutToAppear(): void {
+    // 恢复「点按显示」形态下的揭示状态（LazyForEach 回收重建后仍然保留）
+    this.revealed = tokenRevealedMap.get(this.Config.TokenUUID) ?? false;
     this.onTimestampChangedHandler = (timestamp: number, force: boolean): void => this.onTimestampChanged(timestamp, force);
     // 使用 AppStorage 获取的 context 注册事件，避免 aboutToAppear 阶段调用 getUIContext()
     this.appCtx.eventHub?.on(EVENT_NAMES.TIMESTAMP_CHANGED, this.onTimestampChangedHandler);
@@ -351,12 +383,23 @@ export struct TokenItem {
       .padding({ left: $r('sys.float.ohos_id_text_overlay_menu_button_padding_left'), right: $r('sys.float.ohos_id_text_overlay_menu_button_padding_right') })
   }
 
+  /** 收起态的展开提示：不再占用验证码位置，仅给出可点按的视觉线索。 */
+  @Builder
+  ExpandIndicator() {
+    SymbolGlyph(this.isExpanded ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
+      .fontSize(24)
+      .fontColor([$r('sys.color.icon_secondary')])
+      .padding({ left: $r('sys.float.ohos_id_text_overlay_menu_button_padding_left'), right: $r('sys.float.ohos_id_text_overlay_menu_button_padding_right') })
+  }
+
+  /** 「点按显示」形态下的灰色圆点 */
   @Builder
   HiddenTokenDot(size: number) {
     Circle({ width: size, height: size })
       .fill(Color.Gray)
   }
 
+  /** 旧版隐藏形态：按设置显示 4 个或 6 个灰色圆点 */
   @Builder
   HiddenTokenDots() {
     if (this.token_preference.app_appearance_hidden_token_type === SettingHiddenTokenType.COMPACT) {
@@ -366,6 +409,7 @@ export struct TokenItem {
         this.HiddenTokenDot(8)
         this.HiddenTokenDot(8)
       }
+      .padding({ left: $r('sys.float.ohos_id_text_overlay_menu_button_padding_left'), right: $r('sys.float.ohos_id_text_overlay_menu_button_padding_right') })
     } else {
       Row({ space: 10 }) {
         Row({ space: 4 }) {
@@ -379,6 +423,7 @@ export struct TokenItem {
           this.HiddenTokenDot(6)
         }
       }
+      .padding({ left: $r('sys.float.ohos_id_text_overlay_menu_button_padding_left'), right: $r('sys.float.ohos_id_text_overlay_menu_button_padding_right') })
     }
   }
 
@@ -489,79 +534,108 @@ export struct TokenItem {
     .alignItems(VerticalAlign.Center)
   }
 
+  /** 展开行内联的「下一个验证码」：字号与当前验证码一致，颜色保持灰色。 */
+  @Builder
+  InlineNextTokenCode() {
+    Row({ space: this.codeGroupSpace(this.token_preference.app_appearance_token_font_size) }) {
+      ForEach(this.tokenCodeGroups(this.TokenNumberNext), (group: string, index: number) => {
+        if (index > 0 && this.token_preference.app_appearance_token_separator === SettingTokenSeparator.DOT) {
+          Circle({
+            width: Math.min(4, this.token_preference.app_appearance_token_font_size * 0.2),
+            height: Math.min(4, this.token_preference.app_appearance_token_font_size * 0.2)
+          })
+            .fill($r('app.color.str_gray'))
+        }
+        Text(group)
+          .textAlign(TextAlign.End)
+          .textOverflow({ overflow: TextOverflow.MARQUEE })
+          .maxLines(1)
+          .fontColor($r('app.color.str_gray'))
+          .fontSize(this.token_preference.app_appearance_token_font_size)
+          .fontWeight(this.token_preference.app_appearance_token_font_weight)
+          .fontFamily(AppFonts.CODE_FONT)
+      }, (group: string, index: number) => `${index}:${group}`)
+    }
+    .alignItems(VerticalAlign.Center)
+  }
+
+  /** 当前码与下一个码之间的右箭头，灰色、字号与验证码一致。 */
+  @Builder
+  NextTokenArrow() {
+    SymbolGlyph($r('sys.symbol.arrow_right'))
+      .fontSize(this.token_preference.app_appearance_token_font_size)
+      .fontColor([$r('app.color.str_gray')])
+  }
+
   @Builder
   TokenCodeBuilder() {
     Column() {
-      if (this.TokenHide && this.token_preference.app_safety_hide_token_enable) {
-        this.HiddenTokenDots()
-      } else {
-        Row({ space: 4 }) {
-          Column() {
-            Row() {
-              this.CurrentTokenCode()
-            }
-              .onAreaChange((_oldValue: Area, newValue: Area) => {
-                const width = Number(newValue.width);
-                if (width > 0 && width !== this.tokenNumberWidth) {
-                  this.tokenNumberWidth = width;
-                }
-              })
-              .gesture(
-                LongPressGesture()
-                  .onAction(() => {
-                    copyText(this.TokenNumber, `token ${this.TokenNumber} `+ this.getUIContext().getHostContext()?.resourceManager.getStringSync($r('app.string.token_copied').id));
-                  })
-              )
-            if (this.Config.TokenType !== otpType.HOTP && this.Config.TokenType !== otpType.NFC_external &&
-              this.token_preference.app_appearance_token_progress_type === SettingTokenProgressType.LINEAR) {
-              Progress({ value: this.TokenLeftPeriod, total: this.Config.TokenPeriod, type: ProgressType.Linear })
-                .style({ strokeWidth: 3 })
-                .width(this.tokenNumberWidth)
-                .margin({ top: 2, bottom: 1 })
-                .color(this.TokenLeftPeriod <= this.token_color_change_threshold ?
-                  this.token_progress_color_near_next :
-                  this.token_progress_color_normal)
-              // 线性样式不显示倒计时数字: 进度条本身即为剩余时间的指示, 环内数字仅由环形/刻度环样式承担
-            }
-            if (this.Config.TokenType == otpType.HOTP) {
-              Row() {
-                Text(this.TokenCounter + (this.token_preference.app_appearance_show_next_token_enable ? ":" : ""))
-                  .textAlign(TextAlign.End)
-                  .textOverflow({ overflow: TextOverflow.MARQUEE })
-                  .maxLines(1)
-                  .fontColor($r('app.color.str_gray'))
-                  .fontSize(10)
-                if (this.token_preference.app_appearance_show_next_token_enable) {
-                  this.NextTokenCode()
-                }
+      Row({ space: 4 }) {
+        Column() {
+          Row() {
+            this.CurrentTokenCode()
+          }
+            .onAreaChange((_oldValue: Area, newValue: Area) => {
+              const width = Number(newValue.width);
+              if (width > 0 && width !== this.tokenNumberWidth) {
+                this.tokenNumberWidth = width;
               }
-            } else if (this.Config.TokenType !== otpType.NFC_external &&
-              this.token_preference.app_appearance_show_next_token_enable) {
-              this.NextTokenCode()
-            }
+            })
+            .gesture(
+              LongPressGesture()
+                .onAction(() => {
+                  copyText(this.TokenNumber, `token ${this.TokenNumber} `+ this.getUIContext().getHostContext()?.resourceManager.getStringSync($r('app.string.token_copied').id));
+                })
+            )
+          if (this.Config.TokenType !== otpType.HOTP && this.Config.TokenType !== otpType.NFC_external &&
+            this.token_preference.app_appearance_token_progress_type === SettingTokenProgressType.LINEAR) {
+            Progress({ value: this.TokenLeftPeriod, total: this.Config.TokenPeriod, type: ProgressType.Linear })
+              .style({ strokeWidth: 3 })
+              .width(this.tokenNumberWidth)
+              .margin({ top: 2, bottom: 1 })
+              .color(this.TokenLeftPeriod <= this.token_color_change_threshold ?
+                this.token_progress_color_near_next :
+                this.token_progress_color_normal)
+            // 线性样式不显示倒计时数字: 进度条本身即为剩余时间的指示, 环内数字仅由环形/刻度环样式承担
           }
-          .opacity(this.tokenCodeOpacity)
-          .translate({ y: this.tokenCodeOffsetY })
-
           if (this.Config.TokenType == otpType.HOTP) {
-            SymbolGlyph($r('sys.symbol.lock_filled_arrow_counterclockwise'))
-              .fontColor([this.hotp_next_btn_color])
-              .fontSize(40)
-              .fontWeight(FontWeight.Medium)
-              .symbolEffect(new BounceSymbolEffect(EffectScope.WHOLE, EffectDirection.UP),
-                this.btn_hotp_clicked)
-              .onClick(() => {
-                this.btn_hotp_clicked++;
-                this.Config.TokenCounter++;
-                this.Update(this.Config)
-                this.updateHOTPToken();
-              })
-          } else if (this.Config.TokenType == otpType.NFC_external) {
-            // 外部令牌静态展示：不显示倒计时环
-          } else if (this.token_preference.app_appearance_token_progress_type !==
-            SettingTokenProgressType.LINEAR) {
-            this.TokenProgressBuilder()
+            Row() {
+              Text(this.TokenCounter + (this.token_preference.app_appearance_show_next_token_enable ? ":" : ""))
+                .textAlign(TextAlign.End)
+                .textOverflow({ overflow: TextOverflow.MARQUEE })
+                .maxLines(1)
+                .fontColor($r('app.color.str_gray'))
+                .fontSize(10)
+              if (this.token_preference.app_appearance_show_next_token_enable) {
+                this.NextTokenCode()
+              }
+            }
+          } else if (this.Config.TokenType !== otpType.NFC_external &&
+            this.token_preference.app_appearance_show_next_token_enable) {
+            this.NextTokenCode()
           }
+        }
+        .opacity(this.tokenCodeOpacity)
+        .translate({ y: this.tokenCodeOffsetY })
+
+        if (this.Config.TokenType == otpType.HOTP) {
+          SymbolGlyph($r('sys.symbol.lock_filled_arrow_counterclockwise'))
+            .fontColor([this.hotp_next_btn_color])
+            .fontSize(40)
+            .fontWeight(FontWeight.Medium)
+            .symbolEffect(new BounceSymbolEffect(EffectScope.WHOLE, EffectDirection.UP),
+              this.btn_hotp_clicked)
+            .onClick(() => {
+              this.btn_hotp_clicked++;
+              this.Config.TokenCounter++;
+              this.Update(this.Config)
+              this.updateHOTPToken();
+            })
+        } else if (this.Config.TokenType == otpType.NFC_external) {
+          // 外部令牌静态展示：不显示倒计时环
+        } else if (this.token_preference.app_appearance_token_progress_type !==
+          SettingTokenProgressType.LINEAR) {
+          this.TokenProgressBuilder()
         }
       }
     }
@@ -569,17 +643,106 @@ export struct TokenItem {
     .padding({ left: $r('sys.float.ohos_id_text_overlay_menu_button_padding_left'), right: $r('sys.float.ohos_id_text_overlay_menu_button_padding_right') })
     .responseRegion({
       x: 0,
-      y: this.TokenHide && this.token_preference.app_safety_hide_token_enable ?
-        (this.token_preference.app_appearance_hidden_token_type === SettingHiddenTokenType.COMPACT ? -20 : -21) : -4,
+      y: -4,
       width: '100%',
       height: 48
     })
-    .onClick(() => {
-      if (this.token_preference.app_safety_hide_token_enable) {
-        this.TokenHide = !this.TokenHide;
-        current_token_hide_map[this.Config.TokenUUID] = this.TokenHide;
+  }
+
+  /**
+   * 安全隐藏模式的展开区：整卡向下增高，验证码与倒计时占满新增的一行。
+   * 与 TokenCodeBuilder 共用 OTP 展示组件，但左对齐、宽度铺满。
+   */
+  @Builder
+  ExpandedCodeRow() {
+    Row({ space: 12 }) {
+      Column() {
+        if (this.Config.TokenType == otpType.HOTP) {
+          // HOTP 保持现状：当前码在上，计数器与下一个码在下，不参与「当前 → 下一个」布局。
+          Row() {
+            this.CurrentTokenCode()
+          }
+            .gesture(
+              LongPressGesture()
+                .onAction(() => {
+                  copyText(this.TokenNumber, `token ${this.TokenNumber} `+ this.getUIContext().getHostContext()?.resourceManager.getStringSync($r('app.string.token_copied').id));
+                })
+            )
+          Row() {
+            Text(this.TokenCounter + (this.token_preference.app_appearance_show_next_token_enable ? ":" : ""))
+              .textAlign(TextAlign.Start)
+              .textOverflow({ overflow: TextOverflow.MARQUEE })
+              .maxLines(1)
+              .fontColor($r('app.color.str_gray'))
+              .fontSize(10)
+            if (this.token_preference.app_appearance_show_next_token_enable) {
+              this.NextTokenCode()
+            }
+          }
+        } else {
+          Row({ space: 8 }) {
+            Row() {
+              this.CurrentTokenCode()
+            }
+              .gesture(
+                LongPressGesture()
+                  .onAction(() => {
+                    copyText(this.TokenNumber, `token ${this.TokenNumber} `+ this.getUIContext().getHostContext()?.resourceManager.getStringSync($r('app.string.token_copied').id));
+                  })
+              )
+            if (this.Config.TokenType !== otpType.NFC_external &&
+              this.token_preference.app_appearance_show_next_token_enable) {
+              this.NextTokenArrow()
+              this.InlineNextTokenCode()
+            }
+          }
+          .alignItems(VerticalAlign.Center)
+        }
+        if (this.Config.TokenType !== otpType.HOTP && this.Config.TokenType !== otpType.NFC_external &&
+          this.token_preference.app_appearance_token_progress_type === SettingTokenProgressType.LINEAR) {
+          Progress({ value: this.TokenLeftPeriod, total: this.Config.TokenPeriod, type: ProgressType.Linear })
+            .style({ strokeWidth: 3 })
+            .width('100%')
+            .margin({ top: 4, bottom: 1 })
+            .color(this.TokenLeftPeriod <= this.token_color_change_threshold ?
+              this.token_progress_color_near_next :
+              this.token_progress_color_normal)
+        }
       }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .opacity(this.tokenCodeOpacity)
+      .translate({ y: this.tokenCodeOffsetY })
+
+      if (this.Config.TokenType == otpType.HOTP) {
+        SymbolGlyph($r('sys.symbol.lock_filled_arrow_counterclockwise'))
+          .fontColor([this.hotp_next_btn_color])
+          .fontSize(40)
+          .fontWeight(FontWeight.Medium)
+          .symbolEffect(new BounceSymbolEffect(EffectScope.WHOLE, EffectDirection.UP),
+            this.btn_hotp_clicked)
+          .onClick(() => {
+            this.btn_hotp_clicked++;
+            this.Config.TokenCounter++;
+            this.Update(this.Config)
+            this.updateHOTPToken();
+          })
+      } else if (this.Config.TokenType == otpType.NFC_external) {
+        // 外部令牌静态展示：不显示倒计时环
+      } else if (this.token_preference.app_appearance_token_progress_type !==
+        SettingTokenProgressType.LINEAR) {
+        this.TokenProgressBuilder()
+      }
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
+    .padding({
+      left: $r('sys.float.ohos_id_text_overlay_menu_button_padding_left'),
+      right: $r('sys.float.ohos_id_text_overlay_menu_button_padding_right'),
+      top: 2,
+      bottom: 12
     })
+    .transition(TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -8 })))
   }
 
   build() {
@@ -623,12 +786,18 @@ export struct TokenItem {
           // 选中时内容层透明，让 HdsListItem 的系统选中背板透出。
           Column() {
             this.TokenRowContent(false)
+            if (this.hideTokenMode && !this.tapRevealStyle && this.isExpanded) {
+              this.ExpandedCodeRow()
+            }
           }
           .width('100%')
           .backgroundColor(this.selected ? Color.Transparent : $r('app.color.item_bg'))
         } else {
           Column() {
             this.TokenRowContent(false)
+            if (this.hideTokenMode && !this.tapRevealStyle && this.isExpanded) {
+              this.ExpandedCodeRow()
+            }
           }
           .width('100%')
           .borderRadius(this.token_preference.app_appearance_item_radius)
@@ -674,7 +843,7 @@ export struct TokenItem {
    * 卡片内部内容边距固定为 0（图标/验证码 builder 自带少量间距）
    */
   @Builder
-  TokenRowContent(sort: boolean) {
+  TokenRowContent(sort: boolean, showExpandHint: boolean = true) {
     Row() {
       this.TokenIconBuilder()
       Column() {
@@ -697,6 +866,18 @@ export struct TokenItem {
           })
       } else if (sort) {
         this.TokenSortIconBuilder()
+      } else if (this.hideTokenMode) {
+        // 长按预览复用同一行，但不需要展开/折叠提示。
+        if (this.tapRevealStyle) {
+          // 旧版形态：未揭示时显示灰色圆点，揭示后在原位置显示验证码
+          if (this.revealed) {
+            this.TokenCodeBuilder()
+          } else {
+            this.HiddenTokenDots()
+          }
+        } else if (showExpandHint) {
+          this.ExpandIndicator()
+        }
       } else {
         this.TokenCodeBuilder()
       }
@@ -707,10 +888,43 @@ export struct TokenItem {
     .onClick(() => {
       if (this.multiSelectMode && !this.multiSelectBusy) {
         this.onToggleSelection(this.Config);
-      } else if (this.selectionMode && !sort) {
+        return;
+      }
+      if (sort) {
+        return;
+      }
+      if (this.hideTokenMode) {
+        // 分栏（PC 两栏）模式下 selectionMode 为 true：点按既要选中（右侧详情），
+        // 也要展开/收起验证码，否则分栏模式里无法展开（issue #226）。
+        if (this.selectionMode) {
+          this.Select(this.Config);
+        }
+        if (this.tapRevealStyle) {
+          this.toggleRevealed();
+        } else {
+          this.toggleExpanded();
+        }
+        return;
+      }
+      if (this.selectionMode) {
         this.Select(this.Config);
       }
     })
+  }
+
+  /** 安全隐藏模式下切换展开/收起；展开时写入全局唯一 UUID，其它卡片随之自动收起。 */
+  private toggleExpanded(): void {
+    const store = ExpandedTokenStore.getInstance();
+    const target: string = this.isExpanded ? '' : this.Config.TokenUUID;
+    this.getUIContext().animateTo({ duration: 220, curve: Curve.EaseInOut }, () => {
+      store.setExpanded(target);
+    });
+  }
+
+  /** 「点按显示」形态：在原位置切换验证码可见性（按 UUID 记忆，列表回收后仍保留）。 */
+  private toggleRevealed(): void {
+    this.revealed = !this.revealed;
+    tokenRevealedMap.set(this.Config.TokenUUID, this.revealed);
   }
 
   @Builder
@@ -749,7 +963,7 @@ export struct TokenItem {
   @LocalBuilder
   TokenMenuPreview() {
     Column() {
-      this.TokenRowContent(false)
+      this.TokenRowContent(false, false)
       Divider()
         .color($r('sys.color.comp_divider'))
         .strokeWidth(0.5)
