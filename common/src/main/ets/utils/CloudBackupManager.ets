@@ -37,12 +37,13 @@ import { BACKUP_FILE_EXT, BACKUP_FILE_PREFIX, parseBackupTimestamp } from './Com
 const MAX_BACKUP_COUNT = 5;
 
 /**
- * 发布后校验的有界重读：最多 3 次尝试（首发 + 2 次重试），两次重试前分别等待
- * 300ms、900ms。重试只针对「读回失败」（重读抛错/内容为空/header 非法/解码不可用），
- * 干净的不一致不重试；常量集中定义，便于依据真机实测调整。
+ * 发布后校验的有界重读：首发 + 每个间隔一次重试（当前共 3 次尝试），两次重试前
+ * 分别等待 300ms、900ms。重试只针对「读回失败」（重读抛错/内容为空/header 非法/
+ * 解码不可用），干净的不一致不重试。次数由间隔数组派生（单一来源），调整数组
+ * 即同步调整总次数，避免两边各改各的导致 sleep(undefined) 退化为立即重试。
  */
-const POST_VERIFY_MAX_ATTEMPTS = 3;
 const POST_VERIFY_RETRY_DELAYS_MS: number[] = [300, 900];
+const POST_VERIFY_MAX_ATTEMPTS = 1 + POST_VERIFY_RETRY_DELAYS_MS.length;
 
 /** 可注入的等待实现（发布后校验重试用；测试注入零延迟并记录请求时长）。 */
 export interface CloudBackupSleeper {
@@ -485,6 +486,8 @@ export class CloudBackupManager {
       }
       const result = await action(owner, context);
       if (owner.isCleanupPending() || this.cacher?.isCleanupPending?.()) {
+        // 只在原结果对象上改 success/reason，不得重建结果对象：writeChainFailed 等
+        // 既有标记必须保留，否则写入链失败的自动尝试会被当作纯环境阻断、漏掉当日退避。
         result.success = false;
         result.reason = CloudBackupFailureReason.CLEANUP_PENDING;
       }
@@ -662,8 +665,8 @@ export class CloudBackupManager {
       if (!published && !preserveSource && staged !== undefined) await staged.recover(context);
     }
     // 发布后一致性校验（守护核心）：以发起备份时的快照（令牌数量 + 写入 header 的
-    // deviceId）对正式文件重读比对；读回失败有界重试（3 次尝试，间隔 300/900ms），
-    // 干净不一致不重试；不动摇既有的暂存回读，也不新增抢闸。
+    // deviceId）对正式文件重读比对；读回失败按 POST_VERIFY_MAX_ATTEMPTS /
+    // POST_VERIFY_RETRY_DELAYS_MS 有界重试，干净不一致不重试；不动摇既有的暂存回读，也不新增抢闸。
     const postVerify = await this.verifyPublishedBackup(fileName, snapshotCount, deviceId, context);
     if (!postVerify.passed) {
       // Rejection proof is durable before unlink. Failure leaves the candidate isolated, never auto-deleted.
@@ -792,12 +795,18 @@ export class CloudBackupManager {
         return attempt;
       }
     } catch (error) {
-      // code 1/2 为可信格式/完整性失败；code 3（Base64/JSON 解码不可用）归解密类，均属读回失败可重试。
+      // code 1（历史上 code 2 属解密/完整性路径，不经过此处）为可信 header 格式失败；
+      // code 3（Base64/JSON 解码不可用）归解密类。parseTokenHeader 只抛 CloudBackupTokenError
+      // （code 1/3），非 TokenError 分支是防御性的、当前不可达；该分支恢复改动前的既有
+      // IO_ERROR 口径并与 POST_VERIFY_READ_FAILED 配对。三者均属可重试的读回失败。
       const tokenError = error instanceof CloudBackupTokenError ? error.code : 0;
       const undecodable = tokenError === 3;
+      const unknownOrigin = tokenError === 0;
       CloudBackupDiagnostics.mark(context, DiagnosticStage.POST_PUBLISH_VERIFY, DiagnosticResult.FAIL,
-        { reason: undecodable ? DiagnosticReason.DECRYPT_FAILED : DiagnosticReason.INVALID_FORMAT });
-      attempt.detail = undecodable ? CloudSyncFailureDetail.POST_VERIFY_DECODE_UNAVAILABLE :
+        { reason: unknownOrigin ? DiagnosticReason.IO_ERROR :
+          undecodable ? DiagnosticReason.DECRYPT_FAILED : DiagnosticReason.INVALID_FORMAT });
+      attempt.detail = unknownOrigin ? CloudSyncFailureDetail.POST_VERIFY_READ_FAILED :
+        undecodable ? CloudSyncFailureDetail.POST_VERIFY_DECODE_UNAVAILABLE :
         CloudSyncFailureDetail.POST_VERIFY_INVALID_HEADER;
       return attempt;
     }

@@ -235,7 +235,7 @@
 - 时机：`staged.publish`/`publishFile` 成功之后、`syncToCloud` 之前；在既有备份操作租约内执行，不新增抢闸。
 - 基准：**发起备份时的快照**（构造 payload 时 `TokenStore` 令牌数量 + 写入 header 的同一 deviceId 来源）。不取校验时刻实时值，备份期间用户增删令牌的合法竞态不会被误判为校验失败。
 - 方式：普通 `readTextFile(正式文件)` + `parseTokenHeader`，只比较 header 的 tokenCount 与 deviceId；不解密正文、不展开令牌列表。读回内容为空在读 header 之前单列（诊断 reason 仍归 INVALID_FORMAT，失败键子原因单列 EMPTY）。
-- 有界重读（2026-12-13 加固，背景与验证见第 18 节）：「读回失败」——重读抛错/文件缺失（IO）、读回为空、header 非法（code 1/2）、解码不可用（code 3）——按 `POST_VERIFY_MAX_ATTEMPTS = 3`（首发 + 2 次重试）有界重试，两次重试前分别等待 300ms、900ms（`POST_VERIFY_RETRY_DELAYS_MS`；等待经由可注入 `CloudBackupSleeper` 端口，生产缺省为真实 setTimeout）。header 合法但数量/设备不一致属干净不一致，立即判负、不重试、不等待。首发成功零额外读、零等待。每次尝试均按既有阶段与字段打点，同一操作内可能出现 FAIL→FAIL→OK 的事件序列（详细模式下完全相同指纹的重复 FAIL 仍按既有指纹去重合并为一条）。
+- 有界重读（2026-12-13 加固，背景与验证见第 18 节）：「读回失败」——重读抛错/文件缺失（IO）、读回为空、header 非法（code 1；code 2 属解密/完整性路径，不经过发布后校验）、解码不可用（code 3）——按 `POST_VERIFY_MAX_ATTEMPTS = 1 + POST_VERIFY_RETRY_DELAYS_MS.length`（首发 + 每个间隔一次重试，当前共 3 次尝试）有界重试，两次重试前分别等待 300ms、900ms（`POST_VERIFY_RETRY_DELAYS_MS`；等待经由可注入 `CloudBackupSleeper` 端口，生产缺省为真实 setTimeout）。header 合法但数量/设备不一致属干净不一致，立即判负、不重试、不等待。首发成功零额外读、零等待。每次尝试均按既有阶段与字段打点，同一操作内可能出现 FAIL→OK 的事件序列：完全相同指纹的重复 FAIL 按既有指纹去重合并为一条，仅当失败类别变化（如 IO 后转为格式类）时才出现多条 FAIL。
 - 失败收敛（有界重读穷尽或干净不一致后，与原单次校验一致）：先保留持久隔离凭据，再 `deleteBackupFile`（ENOENT 宽容）并提交同步传播删除，整体失败（`POST_VERIFY_FAILED`，失败键按阶段携带子原因 detail，见下），不更新最近成功备份时间。删除失败或同步提交失败不能撤销隔离，历史不得重新显示为 VALID 或允许恢复。文案只称“校验未通过，备份不可用”，不无条件宣称已清理。当前校验调用点只传阶段/结果/reason（IO_ERROR / INVALID_FORMAT / MISMATCH / DECRYPT_FAILED）与 `headerParsed` 布尔；FS 类白名单同时允许固定 I/O mode 与 `contentNonEmpty` 技术布尔，但该调用点不传。无数量、文件名、路径或原始异常出口。
 
 ### 正式文件持久隔离（PUBLICATION_GUARD / PUBLICATION_CLEANUP）
@@ -252,7 +252,7 @@
 - 键 `app_cloud_sync_last_failure`，固定结构 JSON `{ failedAt, stage, reason[, detail] }`，字段全部为枚举/时间戳；不落文件名、数量、错误文本。由 `CloudSyncFailureState` 统一读写，结构非法一律按无记录处理。`detail` 为可选子原因枚举（2026-12-13 新增，当前仅 POST_PUBLISH_VERIFY 阶段产生：POST_VERIFY_READ_FAILED / POST_VERIFY_EMPTY / POST_VERIFY_INVALID_HEADER / POST_VERIFY_DECODE_UNAVAILABLE / POST_VERIFY_MISMATCH）；`record(stage, reason, detail?)` 只在 detail 位于白名单且与阶段配对时写入，非法或不配对的 detail 照常落记录、只省略 detail；不携带 detail 的 JSON 与旧格式字节级相同。
 - 兼容规则：旧 JSON（无 detail 键）仍有效；`read()` 重建干净实例，detail 脏数据（未知枚举、与 stage 不配对、null）只让 detail 视为缺失，不让失败记录本身失效；旧版本应用读取带 detail 的新 JSON 时忽略未知键（旧 `isValidFailure` 只校验 failedAt/stage/reason），失败横幅保留阶段/原因两行、只是没有详情行。
 - 记录规则：备份尝试进入管线后的任何非成功收口都记录（身份/快照读取/加密/写入/暂存校验/发布/发布后校验/轮换/图标/同步）；被门禁、登录态或忙碌阻断的尝试，以及管线开工前缓存清理未排空的环境阻断，不写也不清（避免用环境状态覆盖既有真实失败记录）。备份整体成功时清除；重启后仍可见（AppPreference 持久化）。
-- 展示：`ShowCloudSyncDetailsPage` 备份状态卡内“最近一次备份”失败行（阶段+原因文案+“备份失败，请反馈开发者”+反馈入口），以及「校验详情」行（仅发布后校验失败且携带与阶段配对的 detail 时渲染，四语言 `cloud_backup_failure_detail_*` 键）。行采用内联响应式绑定——@Builder 按值传参不随状态刷新（第 15 节教训）。详情面板私栈注册反馈目标，反馈自身网页内栈独立，网页自身返回控件回退反馈首页，外层明确返回控件回到备份详情，避免推入无目标或同一栈双绑定。
+- 展示：`ShowCloudSyncDetailsPage` 备份状态卡内“最近一次备份”失败行（阶段+原因文案+“备份失败，请反馈开发者”+反馈入口），以及「校验详情」行（仅发布后校验失败且携带与阶段配对的 detail 时渲染，四语言 `cloud_backup_failure_detail_*` 键）。行采用内联响应式绑定——@Builder 按值传参不随状态刷新（第 15 节教训）。详情面板私栈注册反馈目标，反馈自身网页内栈独立，网页自身返回控件回退反馈首页，外层明确返回控件回到备份详情，避免推入无目标或同一栈双绑定。升级前产生的旧失败记录没有 detail：升级后不会出现「校验详情」行，需升级后再发生一次失败才会携带——排查时应请用户升级后复现。
 
 ### 轮换归属规则（规格化，行为不变）
 
@@ -368,7 +368,7 @@
 
 ### 改动点
 
-- `CloudBackupManager.ets`：发布后校验从单次读回改为有界重读（`POST_VERIFY_MAX_ATTEMPTS = 3`，首发 + 2 次重试，间隔 `POST_VERIFY_RETRY_DELAYS_MS = [300, 900]`）；等待经由可注入 `CloudBackupSleeper` / `TimeoutCloudBackupSleeper` 端口（`CloudBackupTestDeps.sleeper`，缺省真实 setTimeout）；单次尝试收进 `readPublishedBackupOnce`，`verifyPublishedBackup` 返回 `PostPublishVerifyOutcome`。只重试读回失败（重读抛错/文件缺失、读回为空、header 非法 code 1/2、解码不可用 code 3）；header 合法但数量/设备不一致属干净不一致，立即判负不重试；每次尝试按既有阶段与字段打点；最终失败后的隔离/删除/同步/落键行为不变。
+- `CloudBackupManager.ets`：发布后校验从单次读回改为有界重读（`POST_VERIFY_MAX_ATTEMPTS = 1 + POST_VERIFY_RETRY_DELAYS_MS.length`，首发 + 每个间隔一次重试，间隔 `POST_VERIFY_RETRY_DELAYS_MS = [300, 900]`）；等待经由可注入 `CloudBackupSleeper` / `TimeoutCloudBackupSleeper` 端口（`CloudBackupTestDeps.sleeper`，缺省真实 setTimeout）；单次尝试收进 `readPublishedBackupOnce`，`verifyPublishedBackup` 返回 `PostPublishVerifyOutcome`。只重试读回失败（重读抛错/文件缺失、读回为空、header 非法 code 1、解码不可用 code 3；非 `CloudBackupTokenError` 的防御分支归 IO_ERROR 与读失败 detail 配对）；header 合法但数量/设备不一致属干净不一致，立即判负不重试；每次尝试按既有阶段与字段打点；最终失败后的隔离/删除/同步/落键行为不变。
 - `CloudSyncLastFailure.ets`：新增 `CloudSyncFailureDetail` 枚举（POST_VERIFY_READ_FAILED / POST_VERIFY_EMPTY / POST_VERIFY_INVALID_HEADER / POST_VERIFY_DECODE_UNAVAILABLE / POST_VERIFY_MISMATCH）；`CloudSyncLastFailure.detail?`；`record(stage, reason, detail?)`（非法/不配对 detail 只省略、不丢记录）；`read()` 重建干净实例并容忍脏 detail（兼容规则见第 16 节）。
 - `ShowCloudSyncDetailsPage.ets`：失败横幅新增「校验详情」行，仅发布后校验失败且 detail 与阶段配对时渲染，内联响应式绑定。
 - 资源：base/en_US/zh_CN/zh_TW 四语言 `string.json` 各新增 6 个 `cloud_backup_failure_detail_*` 键。
@@ -409,7 +409,7 @@
 - 不以 `reason` 反推分类：`CLEANUP_PENDING` 在「管线开工前阻断」与「轮换阶段失败」之间复用，结果标记只由写入链出口置真。
 - 落键值是尝试开始时刻（`checkAndAutoBackup` 在发起尝试前取一次 `now`，判定与落键同口径）：23:59 开始、次日 00:01 才失败的尝试按前一天计，新的一天允许再试。
 - 手动 `backupToCloudResult` 不经过该门禁，从不写此键；手动成功后当天已有备份，由既有「今日已备份」规则自然跳过。无 UI 改动。
-- 时钟：生产读系统墙钟；测试可经 `CloudBackupTestDeps.now` 注入（仅 `checkAndAutoBackup` 消费）。新增用例全部使用显式注入时刻构造日期边界，不依赖 LocalUnit 桩时钟或真实墙钟——阶段调研确认 LocalUnit 的 `Date.now()` 为不随墙钟推进的桩值，不为其建立与 `new Date()` 的对齐断言，日期关系全部由显式时间戳表达。
+- 时钟：生产读系统墙钟；测试可经 `CloudBackupTestDeps.now` 注入（仅 `checkAndAutoBackup` 消费）。新增用例全部使用显式注入时刻构造日期边界，不依赖 LocalUnit 桩时钟或真实墙钟，也不为其建立对齐断言；日期关系全部由显式时间戳表达。
 
 ### 生命周期重置
 
@@ -427,6 +427,7 @@
 - Node 全量 `npm test`：451/451 通过（提交点 447 + 新增 2 条确定性用例「写入链失败当日跳过、次日恢复」与「发布后失败仍重试、手动不落键」；夹具改为加载真实 `SyncTimeHelper.ets`，`parseStoredTimestamp`/`isSameLocalDay` 均为生产实现；全量计数含既有机制——`cloud-backup-restore.test.mjs` 被 `cloud-backup-publication-guard.test.mjs` 导入后其用例在该进程重复注册执行一次，故 +2 条用例在全量计数中显示为 +4；guard 套件单跑 103/103）。
 - 覆盖率门禁：逻辑层行 77.21%（7034/9110）、分支 71.19%（2061/2895），高于已提交基线 75.1%/70.28%，未回退；诊断隐私门禁与资源键检查通过。
 - 变异验证：将 `shouldAutoBackup` 的当日失败规则临时改为恒不生效后重跑，LocalUnit 恰好 2 条新用例变红（`should_auto_backup_pure_rules_with_explicit_timestamps`、`auto_backup_write_chain_failure_backs_off_for_rest_of_day`），其余 765 条不受影响；Node 恰好 `auto backup write-chain failure backs off for the rest of the local day` 变红。还原后与变异前副本 `cmp` 字节一致。
+- 评审修正与最终数字：三路独立只读评审结论均为无 P1/P2；已采纳的修正包括——发布后校验解析阶段非 `CloudBackupTokenError` 的防御分支恢复 IO_ERROR/读失败 detail 配对、重试次数常量改为由间隔数组派生（单一来源）、`runAction` 清理改写分支补「不得重建结果对象」注释、两处登出注释补全云同步开关前提、zh_TW「檔案標頭」与四语言「解码不可用」文案、新增「今日已成功跳过」端到端用例（ArkTS+Node）、登出清键源码级回归守卫、垃圾 header 与解码不可用两种子原因的读回失败用例、写入链七个阶段出口（设备身份/快照/加密/写入/暂存校验/发布/发布后校验）的 `writeChainFailed` 表驱动用例（每行同时断言失败键 stage，另含发布后同步失败为 false 的对照）及本节表述修订。最终实测：LocalUnit `Tests run: 770, Failure: 0, Error: 0, Pass: 770, Ignore: 0`；Node 全量 457/457；逻辑层行 77.33%（7047/9113）、分支 71.44%（2071/2899）。
 
 ### 未执行（无设备，留待真机）
 

@@ -2781,15 +2781,15 @@
     },
     {
       "name": "cloud_backup_failure_detail_invalid_header",
-      "value": "備份檔案頭無效"
+      "value": "備份檔案標頭無效"
     },
     {
       "name": "cloud_backup_failure_detail_decode_unavailable",
-      "value": "備份解碼服務不可用"
+      "value": "備份解碼不可用"
     },
     {
       "name": "cloud_backup_failure_detail_mismatch",
-      "value": "備份檔案頭與本次備份不一致"
+      "value": "備份檔案標頭與本次備份不一致"
     },
     {
       "name": "cloud_backup_clear_result_deleted",

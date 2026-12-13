@@ -409,6 +409,33 @@ class PostPublishRetryFs extends DownloadAwareFs {
   }
 }
 
+/** 委托 PureTsCodec 的有状态解码开关：模拟「暂存回读解码正常、正式文件重读解码不可用」（code 3）。 */
+class FormalReadDecodeUnavailableCodec implements Base64Codec {
+  failDecode: boolean = false;
+  private readonly inner = new PureTsCodec();
+
+  encodeText(text: string): string { return this.inner.encodeText(text); }
+  decodeText(base64Str: string): string {
+    if (this.failDecode) throw new Error('SYNTHETIC_DECODE_UNAVAILABLE');
+    return this.inner.decodeText(base64Str);
+  }
+  encodeBytes(data: Uint8Array): string { return this.inner.encodeBytes(data); }
+  decodeBytes(base64Str: string): Uint8Array { return this.inner.decodeBytes(base64Str); }
+}
+
+/** 读到正式文件路径后打开解码失败开关的夹具：暂存回读不受影响，发布后校验读回触发 code 3。 */
+class PostPublishDecodeUnavailableFs extends PostPublishRetryFs {
+  codec: FormalReadDecodeUnavailableCodec | undefined = undefined;
+
+  async readTextFile(path: string): Promise<string> {
+    const content = await super.readTextFile(path);
+    if (this.codec !== undefined && /^\/cloud\/otp_backup_-?\d+\.enc(?![\s\S])/.test(path)) {
+      this.codec.failDecode = true;
+    }
+    return content;
+  }
+}
+
 function makeToken(uuid: string, secret: string): TokenConfig {
   const token = new TokenConfig(secret, otpType.TOTP);
   token.TokenUUID = uuid;
@@ -1401,6 +1428,21 @@ export default function cloudBackupManagerTest() {
       }
     });
 
+    it('auto_backup_skips_when_already_succeeded_today', 0, async () => {
+      const rig = freshRig();
+      rig.tokens.list = [makeToken('u1', 'secret1')];
+      AppPreference.setPreference(PREF_KEYS.APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE, true);
+      // 显式固定时刻：注入接线若坏掉回落桩时钟，本用例会立即变红而非假绿
+      rig.nowTs = new Date(2026, 5, 15, 9, 0, 0).getTime();
+      // 今天已成功备份（CLOUD_SYNC_LAST_TIME 与注入时刻同日）→ 既有规则跳过，不发起尝试
+      AppPreference.setPreference(PREF_KEYS.CLOUD_SYNC_LAST_TIME, `${rig.nowTs}`);
+
+      await CloudBackupManager.getInstance().checkAndAutoBackup();
+      expect(rig.fs.written.size).assertEqual(0);
+      expect(rig.sync.startCalls).assertEqual(0);
+      expect(AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT)).assertEqual('0');
+    });
+
     it('auto_backup_post_publish_failure_still_retries_on_next_call', 0, async () => {
       const rig = freshRig();
       rig.tokens.list = [makeToken('u1', 'secret1')];
@@ -1422,6 +1464,59 @@ export default function cloudBackupManagerTest() {
       await CloudBackupManager.getInstance().checkAndAutoBackup();
       expect(rig.sync.startCalls).assertEqual(2);
       expect(AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT)).assertEqual('0');
+    });
+
+    it('post_publish_verify_garbage_header_fails_with_invalid_header_detail', 0, async () => {
+      const rig = freshRig();
+      rig.tokens.list = [makeToken('u1', 'secret1')];
+      const fs = new PostPublishRetryFs();
+      // 发布后正式文件被替换为非空垃圾串：header 解析抛 code 1（读回失败，可重试）
+      fs.formalContent = 'garbage-not-a-header';
+      CloudBackupManager.getInstance().useDepsForTest({
+        fs: fs, account: rig.account, device: rig.device, tokens: rig.tokens,
+        groups: rig.groups, icons: rig.icons, sync: rig.sync, cache: rig.cache,
+        sleeper: rig.sleeper, now: () => rig.nowTs, cloudDir: '/cloud',
+      });
+
+      const result = await CloudBackupManager.getInstance().backupToCloudResult();
+      expect(result.writeChainFailed).assertTrue();
+      expect(result.reason).assertEqual(CloudBackupFailureReason.POST_VERIFY_FAILED);
+      expect(fs.formalReadAttempts).assertEqual(3);
+      expect(rig.sleeper.delays.join(',')).assertEqual('300,900');
+      const failure = CloudSyncFailureState.read();
+      expect(failure !== null).assertTrue();
+      if (failure !== null) {
+        expect(failure.detail).assertEqual(CloudSyncFailureDetail.POST_VERIFY_INVALID_HEADER);
+      }
+    });
+
+    it('post_publish_verify_decode_unavailable_fails_with_decode_detail', 0, async () => {
+      const rig = freshRig();
+      rig.tokens.list = [makeToken('u1', 'secret1')];
+      const codec = new FormalReadDecodeUnavailableCodec();
+      const fs = new PostPublishDecodeUnavailableFs();
+      fs.codec = codec;
+      CloudBackupCrypto.useEngineForTest(new XorBackupEngine(), codec);
+      CloudBackupManager.getInstance().useDepsForTest({
+        fs: fs, account: rig.account, device: rig.device, tokens: rig.tokens,
+        groups: rig.groups, icons: rig.icons, sync: rig.sync, cache: rig.cache,
+        sleeper: rig.sleeper, now: () => rig.nowTs, cloudDir: '/cloud',
+      });
+
+      // 暂存回读时解码正常（开关未开），正式文件重读时解码不可用（code 3）：
+      // 属读回失败，按既有预算重试后判负，detail 收敛为解码不可用。
+      const result = await CloudBackupManager.getInstance().backupToCloudResult();
+      expect(result.writeChainFailed).assertTrue();
+      expect(result.reason).assertEqual(CloudBackupFailureReason.POST_VERIFY_FAILED);
+      expect(fs.formalReadAttempts).assertEqual(3);
+      expect(rig.sleeper.delays.join(',')).assertEqual('300,900');
+      const failure = CloudSyncFailureState.read();
+      expect(failure !== null).assertTrue();
+      if (failure !== null) {
+        expect(failure.stage).assertEqual(CloudSyncFailureStage.POST_PUBLISH_VERIFY);
+        expect(failure.reason).assertEqual(CloudBackupFailureReason.POST_VERIFY_FAILED);
+        expect(failure.detail).assertEqual(CloudSyncFailureDetail.POST_VERIFY_DECODE_UNAVAILABLE);
+      }
     });
 
     it('manual_backup_failure_flags_write_chain_but_never_writes_backoff_key', 0, async () => {

@@ -2785,7 +2785,7 @@
     },
     {
       "name": "cloud_backup_failure_detail_decode_unavailable",
-      "value": "备份解码服务不可用"
+      "value": "备份解码不可用"
     },
     {
       "name": "cloud_backup_failure_detail_mismatch",
