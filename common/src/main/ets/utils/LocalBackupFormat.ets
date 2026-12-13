@@ -122,8 +122,9 @@ function validToken(token: TokenConfig): boolean {
   const auth = token.SteamAuth;
   if (auth !== undefined && auth !== null && (!isObject(auth) ||
     !optionalStrings([auth.accountName, auth.steamid, auth.deviceId, auth.serialNumber, auth.tokenGid, auth.uri,
-      auth.identitySecret, auth.revocationCode, auth.refreshToken, auth.accessToken]) ||
-    !optionalNumbers([auth.serverTime, auth.steamguardScheme, auth.accessTokenExp]))) {
+      auth.identitySecret, auth.revocationCode, auth.refreshToken, auth.secret1, auth.sessionId, auth.accessToken]) ||
+    !optionalNumbers([auth.serverTime, auth.steamguardScheme, auth.accessTokenExp, auth.status, auth.assetSlot]) ||
+    (auth.fullyEnrolled !== undefined && typeof auth.fullyEnrolled !== 'boolean'))) {
     return false;
   }
   const file = token.SteamMaFile;

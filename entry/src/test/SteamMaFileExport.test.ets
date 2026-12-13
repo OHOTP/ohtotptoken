@@ -1,4 +1,5 @@
 import { describe, it, expect } from '@ohos/hypium';
+import steamMaFileImportTest from './SteamMaFileImport.test';
 import {
   buildSteamMaFile,
   buildSteamMaFileJson,
@@ -35,6 +36,7 @@ function fullAuth(): SteamAuth {
 
 /** Steam maFile 导出：字段映射与可导出判定（纯逻辑，无文件 IO） */
 export default function steamMaFileExportTest() {
+  steamMaFileImportTest();
   describe('steamMaFileExportTest', () => {
     it('shared_secret_is_base64_of_base32', 0, () => {
       // RFC 4648：JBSWY3DPEHPK3PXP → "Hello!\xDE\xAD\xBE\xEF" → base64

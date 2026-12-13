@@ -497,7 +497,7 @@
     },
     {
       "name": "steam_account_incomplete_hint",
-      "value": "此權杖缺少登入憑證（可能來自 maFile 匯入或雲端備份還原），重新登入並遷移後即可啟用交易確認與撤銷。"
+      "value": "匯入完整 maFile 或更新 Steam 工作階段，即可使用對應的帳號功能。"
     },
     {
       "name": "steam_action_relogin",
@@ -512,8 +512,64 @@
       "value": "匯出 maFile"
     },
     {
+      "name": "steam_mafile_account_mismatch",
+      "value": "maFile 與已儲存的 Steam 驗證器不相符。"
+    },
+    {
+      "name": "steam_mafile_manifest_invalid",
+      "value": "請選擇與此檔案配套的 SDA manifest.json。"
+    },
+    {
+      "name": "steam_mafile_decrypt_failed",
+      "value": "maFile 解密失敗，請核對 SDA 密碼和 manifest.json。"
+    },
+    {
+      "name": "steam_mafile_sda_password",
+      "value": "SDA 加密密碼"
+    },
+    {
+      "name": "steam_mafile_sda_password_hint",
+      "value": "請輸入在 SDA 中加密該檔案時設定的密碼。解密在本機完成。"
+    },
+    {
+      "name": "steam_mafile_decrypt",
+      "value": "解密 maFile"
+    },
+    {
+      "name": "steam_mafile_review_save",
+      "value": "請核對 Steam 帳號，儲存後即可使用匯入的憑證。"
+    },
+    {
+      "name": "steam_mafile_save_failed",
+      "value": "Steam 權杖儲存失敗，請重試。"
+    },
+    {
+      "name": "steam_session_login",
+      "value": "登入以更新 Steam 工作階段"
+    },
+    {
+      "name": "steam_session_intro",
+      "value": "登入同一個 Steam 帳號，更新此驗證器的工作階段。"
+    },
+    {
+      "name": "steam_session_account_mismatch",
+      "value": "登入的 Steam 帳號與已儲存的驗證器不相符。"
+    },
+    {
+      "name": "steam_qr_review_title",
+      "value": "確認 Steam 登入要求"
+    },
+    {
+      "name": "steam_qr_review_details",
+      "value": "裝置：%s\n地點：%s"
+    },
+    {
+      "name": "steam_qr_unknown_detail",
+      "value": "未知"
+    },
+    {
       "name": "steam_export_mafile_warning",
-      "value": "maFile 包含可直接產生驗證碼與交易確認簽章的密鑰。請只儲存到可信位置，切勿分享或上傳。"
+      "value": "maFile 明文包含驗證器金鑰，也可能包含 Steam 工作階段憑證。請僅儲存到可信位置並妥善保管。"
     },
     {
       "name": "steam_export_mafile_confirm",

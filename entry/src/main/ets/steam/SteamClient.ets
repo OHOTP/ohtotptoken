@@ -57,6 +57,7 @@ const URL_BEGIN_AUTH: string = `${STEAM_API_BASE}/IAuthenticationService/BeginAu
 const URL_GUARD_CODE: string = `${STEAM_API_BASE}/IAuthenticationService/UpdateAuthSessionWithSteamGuardCode/v1/`;
 const URL_POLL_AUTH: string = `${STEAM_API_BASE}/IAuthenticationService/PollAuthSessionStatus/v1/`;
 const URL_ACCESS_TOKEN: string = `${STEAM_API_BASE}/IAuthenticationService/GenerateAccessTokenForApp/v1/`;
+const URL_AUTH_SESSION_INFO: string = `${STEAM_API_BASE}/IAuthenticationService/GetAuthSessionInfo/v1/`;
 const URL_MOBILE_CONFIRM: string = `${STEAM_API_BASE}/IAuthenticationService/UpdateAuthSessionWithMobileConfirmation/v1/`;
 const URL_ADD_AUTHENTICATOR: string = `${STEAM_API_BASE}/ITwoFactorService/AddAuthenticator/v1/`;
 const URL_FINALIZE_AUTHENTICATOR: string = `${STEAM_API_BASE}/ITwoFactorService/FinalizeAddAuthenticator/v1/`;
@@ -73,6 +74,23 @@ const CONFIRMATION_TAG: string = 'conf';
 export class SteamQrChallenge {
   version: number = 0;
   clientId: bigint = 0n;
+}
+
+export class SteamQrLoginInfo {
+  deviceName: string = '';
+  location: string = '';
+}
+
+interface SteamQrInfoResponse {
+  device_friendly_name?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  ip?: string;
+}
+
+interface SteamQrInfoEnvelope {
+  response?: SteamQrInfoResponse;
 }
 
 /** 账号 RSA 公钥（GetPasswordRSAPublicKey 响应） */
@@ -126,6 +144,7 @@ export class SteamAuthSession {
 export class SteamAccessToken {
   token: string = '';
   expiresAtSeconds: number = 0;
+  refreshToken: string = '';
 
   isValid(nowSeconds: number): boolean {
     return this.token.length > 0 && this.expiresAtSeconds - 120 > nowSeconds;
@@ -185,6 +204,18 @@ interface MobileConfListResponse {
   conf: MobileConfItem[];
 }
 
+interface MobileConfActionResponse {
+  success?: boolean;
+}
+
+function parseSteamJson<T>(text: string, context: string): T {
+  try {
+    return JSON.parse(text) as T;
+  } catch (_) {
+    throw new SteamApiError(0, context);
+  }
+}
+
 function toConfirmation(item: MobileConfItem): SteamConfirmation {
   const out = new SteamConfirmation();
   out.id = item.id ?? '';
@@ -201,13 +232,17 @@ function toConfirmation(item: MobileConfItem): SteamConfirmation {
 
 /** 解析扫码登录二维码 URL；非 s.team/q 链接返回 undefined */
 export function parseSteamQrChallenge(url: string): SteamQrChallenge | undefined {
-  const matched: RegExpMatchArray | null = url.trim().match(/^https:\/\/s\.team\/q\/(\d+)\/(\d+)(\?|$)/);
+  const matched: RegExpMatchArray | null =
+    url.trim().match(/^https:\/\/s\.team\/q\/([0-9]{1,5})\/([0-9]{1,20})(?:\?[^\s#]*)?$/);
   if (matched === null || matched.length < 3) {
     return undefined;
   }
   const challenge = new SteamQrChallenge();
   challenge.version = Number.parseInt(matched[1], 10);
   challenge.clientId = BigInt(matched[2]);
+  if (challenge.version > 65535 || challenge.clientId === 0n || challenge.clientId > 0xffffffffffffffffn) {
+    return undefined;
+  }
   return challenge;
 }
 
@@ -328,7 +363,7 @@ export class SteamClient {
   async generateAccessToken(steamid: bigint, refreshToken: string, nowSeconds: number): Promise<string> {
     const cacheKey: string = steamid.toString();
     const cached: SteamAccessToken | undefined = this.tokenCache.get(cacheKey);
-    if (cached !== undefined && cached.isValid(nowSeconds)) {
+    if (cached !== undefined && cached.refreshToken === refreshToken && cached.isValid(nowSeconds)) {
       return cached.token;
     }
     const body: string[] = [
@@ -338,10 +373,14 @@ export class SteamClient {
     ];
     const text: string = await this.transport.postForm(URL_ACCESS_TOKEN, body, '',
       'GenerateAccessTokenForApp');
-    const parsed: GenerateAccessTokenResponse = JSON.parse(text) as GenerateAccessTokenResponse;
+    const parsed = parseSteamJson<GenerateAccessTokenResponse>(text, 'GenerateAccessTokenForApp');
+    if (typeof parsed?.response?.access_token !== 'string' || parsed.response.access_token.length === 0) {
+      throw new SteamApiError(0, 'GenerateAccessTokenForApp');
+    }
     const token = new SteamAccessToken();
     token.token = parsed.response.access_token;
     token.expiresAtSeconds = jwtExpSeconds(token.token);
+    token.refreshToken = refreshToken;
     this.tokenCache.set(cacheKey, token);
     return token.token;
   }
@@ -414,6 +453,21 @@ export class SteamClient {
 
   // ---------------------------------------------------------------- 扫码登录
 
+  async getQrLoginInfo(accessToken: string, challenge: SteamQrChallenge): Promise<SteamQrLoginInfo> {
+    const response = await this.transport.postForm(URL_AUTH_SESSION_INFO,
+      [`client_id=${challenge.clientId.toString()}`], accessToken, 'GetAuthSessionInfo');
+    const data = parseSteamJson<SteamQrInfoEnvelope>(response, 'GetAuthSessionInfo')?.response;
+    if (data === undefined || data === null || typeof data !== 'object' || Array.isArray(data)) {
+      throw new SteamApiError(0, 'GetAuthSessionInfo');
+    }
+    const info = new SteamQrLoginInfo();
+    info.deviceName = typeof data.device_friendly_name === 'string' ? data.device_friendly_name.slice(0, 128) : '';
+    const location = [data.city, data.state, data.country].filter((part?: string): boolean =>
+      typeof part === 'string' && part.length > 0).join(', ').slice(0, 128);
+    info.location = location || (typeof data.ip === 'string' ? data.ip.slice(0, 64) : '');
+    return info;
+  }
+
   /** 批准扫码登录（二维码内容为 https://s.team/q/<version>/<clientId>） */
   async approveQrLogin(steamid: bigint, accessToken: string, sharedSecretBase64: string,
     challenge: SteamQrChallenge, persistence: boolean): Promise<void> {
@@ -432,20 +486,21 @@ export class SteamClient {
 
   // ---------------------------------------------------------------- 交易确认
 
-  private static confirmCookie(steamid: bigint, accessToken: string): string {
-    return `dob=;steamid=${steamid.toString()};steamLoginSecure=${steamid.toString()}||${accessToken}`;
+  private static confirmCookie(steamid: bigint, accessToken: string, sessionId: string): string {
+    const cookie = `dob=;steamid=${steamid.toString()};steamLoginSecure=${steamid.toString()}||${encodeURIComponent(accessToken)}`;
+    return sessionId.length > 0 ? `${cookie};sessionid=${encodeURIComponent(sessionId)}` : cookie;
   }
 
   async getConfirmations(steamid: bigint, accessToken: string, identitySecretBase64: string,
-    deviceId: string, nowSeconds: number): Promise<SteamConfirmation[]> {
+    deviceId: string, nowSeconds: number, sessionId: string = ''): Promise<SteamConfirmation[]> {
     const signature: string = confirmationSignature(identitySecretBase64, nowSeconds, CONFIRMATION_TAG);
     const url: string = `${URL_MOBILECONF_LIST}?p=${encodeURIComponent(deviceId)}`
       + `&a=${steamid.toString()}&t=${nowSeconds}&m=react&tag=${CONFIRMATION_TAG}&k=${signature}`;
     const text: string = await this.transport.getWithCookie(url,
-      SteamClient.confirmCookie(steamid, accessToken), 'mobileconf/getlist');
-    const parsed: MobileConfListResponse = JSON.parse(text) as MobileConfListResponse;
-    if (!parsed.success) {
-      throw new Error(`获取交易确认列表失败: ${parsed.message}`);
+      SteamClient.confirmCookie(steamid, accessToken, sessionId), 'mobileconf/getlist');
+    const parsed = parseSteamJson<MobileConfListResponse>(text, 'mobileconf/getlist');
+    if (parsed?.success !== true) {
+      throw new SteamApiError(2, 'mobileconf/getlist');
     }
     const out: SteamConfirmation[] = [];
     const raw: MobileConfItem[] = parsed.conf ?? [];
@@ -457,7 +512,8 @@ export class SteamClient {
 
   /** 批准/拒绝交易确认；op 取 'allow' 或 'cancel' */
   async respondConfirmations(steamid: bigint, accessToken: string, identitySecretBase64: string,
-    deviceId: string, confirmations: SteamConfirmation[], op: string, nowSeconds: number): Promise<void> {
+    deviceId: string, confirmations: SteamConfirmation[], op: string, nowSeconds: number,
+    sessionId: string = ''): Promise<void> {
     const signature: string = confirmationSignature(identitySecretBase64, nowSeconds, CONFIRMATION_TAG);
     const body: string[] = [
       `p=${encodeURIComponent(deviceId)}`,
@@ -472,7 +528,10 @@ export class SteamClient {
       body.push(`cid[]=${encodeURIComponent(confirmations[i].id)}`);
       body.push(`ck[]=${encodeURIComponent(confirmations[i].nonce)}`);
     }
-    await this.transport.postWithCookie(URL_MOBILECONF_OP, body,
-      SteamClient.confirmCookie(steamid, accessToken), 'mobileconf/multiajaxop');
+    const text = await this.transport.postWithCookie(URL_MOBILECONF_OP, body,
+      SteamClient.confirmCookie(steamid, accessToken, sessionId), 'mobileconf/multiajaxop');
+    if (parseSteamJson<MobileConfActionResponse>(text, 'mobileconf/multiajaxop')?.success !== true) {
+      throw new SteamApiError(2, 'mobileconf/multiajaxop');
+    }
   }
 }

@@ -497,7 +497,7 @@
     },
     {
       "name": "steam_account_incomplete_hint",
-      "value": "This token has no sign-in credentials (it may come from a maFile import or a cloud restore). Sign in and migrate again to enable confirmations and removal."
+      "value": "Import a complete maFile or refresh the Steam session for account features."
     },
     {
       "name": "steam_action_relogin",
@@ -512,8 +512,64 @@
       "value": "Export maFile"
     },
     {
+      "name": "steam_mafile_account_mismatch",
+      "value": "The maFile does not match the saved Steam authenticator."
+    },
+    {
+      "name": "steam_mafile_manifest_invalid",
+      "value": "Select the matching SDA manifest.json."
+    },
+    {
+      "name": "steam_mafile_decrypt_failed",
+      "value": "Could not decrypt the maFile. Check the SDA password and manifest.json."
+    },
+    {
+      "name": "steam_mafile_sda_password",
+      "value": "SDA encryption password"
+    },
+    {
+      "name": "steam_mafile_sda_password_hint",
+      "value": "Enter the password used to encrypt this file in SDA. The app decrypts it on this device."
+    },
+    {
+      "name": "steam_mafile_decrypt",
+      "value": "Decrypt maFile"
+    },
+    {
+      "name": "steam_mafile_review_save",
+      "value": "Verify the Steam account, then tap Save to use the imported credentials."
+    },
+    {
+      "name": "steam_mafile_save_failed",
+      "value": "Could not save the Steam token. Try again."
+    },
+    {
+      "name": "steam_session_login",
+      "value": "Sign in to refresh the Steam session"
+    },
+    {
+      "name": "steam_session_intro",
+      "value": "Sign in to the same Steam account to refresh this authenticator’s session."
+    },
+    {
+      "name": "steam_session_account_mismatch",
+      "value": "The signed-in Steam account differs from the saved authenticator."
+    },
+    {
+      "name": "steam_qr_review_title",
+      "value": "Review Steam sign-in"
+    },
+    {
+      "name": "steam_qr_review_details",
+      "value": "Device: %s\nLocation: %s"
+    },
+    {
+      "name": "steam_qr_unknown_detail",
+      "value": "Unknown"
+    },
+    {
       "name": "steam_export_mafile_warning",
-      "value": "maFile contains secrets that can generate codes and trade-confirmation signatures. Save it only to a trusted location and never share or upload it."
+      "value": "The maFile contains unencrypted authenticator secrets and may include the Steam session. Store it in a trusted place and keep it private."
     },
     {
       "name": "steam_export_mafile_confirm",

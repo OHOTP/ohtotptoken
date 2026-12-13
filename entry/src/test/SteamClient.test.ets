@@ -288,7 +288,7 @@ export default function steamClientTest() {
 
     it('respond_confirmations_builds_multiajaxop_body', 0, async () => {
       const transport = new FakeTransport();
-      transport.push(okText('{}'));
+      transport.push(okText('{"success":true}'));
       const client = new SteamClient(new SteamTransport(transport), new FakeSleeper());
 
       const items: SteamConfirmation[] = [];
@@ -317,13 +317,53 @@ export default function steamClientTest() {
       transport.push(okText('{"success":false,"message":"Invalid authenticator","conf":[]}'));
       const client = new SteamClient(new SteamTransport(transport), new FakeSleeper());
 
-      let message = '';
+      let failed = false;
       try {
         await client.getConfirmations(STEAMID, 'access-token', SECRET_B64, 'device', 1788953926);
       } catch (e) {
-        message = (e as Error).message;
+        failed = e instanceof SteamApiError;
       }
-      expect(message.indexOf('Invalid authenticator') > 0).assertTrue();
+      expect(failed).assertTrue();
+    });
+
+    it('respond_confirmations_requires_success_in_the_response', 0, async () => {
+      const transport = new FakeTransport();
+      transport.push(okText('{"success":false}'));
+      transport.push(okText('invalid JSON'));
+      const client = new SteamClient(new SteamTransport(transport), new FakeSleeper());
+      const item = new SteamConfirmation();
+      for (const op of ['allow', 'cancel']) {
+        let failed = false;
+        try {
+          await client.respondConfirmations(STEAMID, 'access', SECRET_B64, 'android:device',
+            [item], op, 1788953926, 'known-session');
+        } catch (e) {
+          failed = e instanceof SteamApiError;
+        }
+        expect(failed).assertTrue();
+      }
+      expect(transport.specs[0].headers['Cookie'].includes('sessionid=known-session')).assertTrue();
+    });
+
+    it('qr_login_info_fetches_the_device_and_location_before_approval', 0, async () => {
+      const transport = new FakeTransport();
+      transport.push(okText('{"response":{"device_friendly_name":"Fixture browser","city":"Paris","country":"FR"}}'));
+      transport.push(okText('{"response":{"ip":"192.0.2.1"}}'));
+      transport.push(okText('{"response":null}'));
+      const client = new SteamClient(new SteamTransport(transport), new FakeSleeper());
+      const challenge = parseSteamQrChallenge('https://s.team/q/1/12345')!;
+      const info = await client.getQrLoginInfo('access', challenge);
+      expect(info.deviceName).assertEqual('Fixture browser');
+      expect(info.location).assertEqual('Paris, FR');
+      expect(transport.specs[0].url.includes('/GetAuthSessionInfo/v1/')).assertTrue();
+      expect((await client.getQrLoginInfo('access', challenge)).location).assertEqual('192.0.2.1');
+      let failed = false;
+      try {
+        await client.getQrLoginInfo('access', challenge);
+      } catch (error) {
+        failed = error instanceof SteamApiError;
+      }
+      expect(failed).assertTrue();
     });
   });
 }

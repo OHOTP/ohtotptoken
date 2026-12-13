@@ -257,11 +257,16 @@ export function rsaEncryptPassword(password: string, modHex: string, expHex: str
 /** 解析 JWT 的 payload（用于读取 access_token 的 exp 等声明） */
 export function decodeJwtPayload(token: string): Record<string, Object> {
   const parts: string[] = token.split('.');
-  if (parts.length < 2) {
+  if (parts.length !== 3) {
     return {};
   }
-  const json: string = bytesToUtf8(base64Decode(parts[1]));
-  return JSON.parse(json) as Record<string, Object>;
+  try {
+    const json: string = bytesToUtf8(base64Decode(parts[1]));
+    const payload = JSON.parse(json) as Record<string, Object>;
+    return payload !== null && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
+  } catch (_) {
+    return {};
+  }
 }
 
 /** 读取 JWT 的 exp（Unix 秒）；解析失败返回 0 */

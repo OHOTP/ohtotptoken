@@ -7,13 +7,14 @@
  * - 优先从响应自带的 `uri` 中取 secret（官方即如此），取不到再用字节自行 base32 编码
  */
 
-import { TokenConfig, otpType, SteamAuth, base32Encode } from 'common';
+import { TokenConfig, otpType, SteamAuth, base32Encode, copyTokenConfig } from 'common';
 import {
   CTwoFactor_AddAuthenticator_Response,
   CTwoFactor_FinalizeAddAuthenticator_Response,
   CRemoveAuthenticatorViaChallengeContinue_Replacement_Token,
 } from './proto/SteamMessages';
-import { base64Encode } from './SteamCrypto';
+import { base64Encode, jwtExpSeconds } from './SteamCrypto';
+import { SteamAuthSession } from './SteamClient';
 import { SteamApiError } from './SteamError';
 
 /** 从 otpauth:// 链接中取 base32 secret */
@@ -46,6 +47,7 @@ export function buildAuthFromAdd(response: CTwoFactor_AddAuthenticator_Response,
   auth.revocationCode = response.revocationCode;
   auth.refreshToken = refreshToken;
   auth.accessToken = accessToken;
+  auth.accessTokenExp = jwtExpSeconds(accessToken);
   return auth;
 }
 
@@ -67,7 +69,32 @@ export function buildAuthFromTransfer(
   auth.revocationCode = token.revocationCode;
   auth.refreshToken = refreshToken;
   auth.accessToken = accessToken;
+  auth.accessTokenExp = jwtExpSeconds(accessToken);
   return auth;
+}
+
+/** Renew only the Steam session. The verified account must match the saved authenticator. */
+export function refreshSteamTokenSession(token: TokenConfig, session: SteamAuthSession): TokenConfig | undefined {
+  const current = token.SteamAuth;
+  if (token.TokenType !== otpType.Steam || current === undefined ||
+    session.steamid === 0n || session.refreshToken.length === 0) {
+    return undefined;
+  }
+  const steamid = session.steamid.toString();
+  const sameAccount = current.steamid.length > 0 ? current.steamid === steamid :
+    current.accountName.length > 0 && current.accountName.toLowerCase() === session.accountName.toLowerCase();
+  if (!sameAccount) {
+    return undefined;
+  }
+  const updated = copyTokenConfig(token);
+  const auth = current.copy();
+  auth.steamid = steamid;
+  auth.accountName = session.accountName || auth.accountName;
+  auth.refreshToken = session.refreshToken;
+  auth.accessToken = session.accessToken;
+  auth.accessTokenExp = jwtExpSeconds(session.accessToken);
+  updated.SteamAuth = auth;
+  return updated;
 }
 
 /**
