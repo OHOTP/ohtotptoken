@@ -393,3 +393,42 @@
 - 用户反馈的冷启动场景（自动备份链路 写入→发布→校验）未复现与回归。
 - 详情页「校验详情」行的真机显示（内联响应式绑定刷新、四语言文案、深浅色）未验收。
 - 未执行安装/覆盖安装；工作区既有的 `common/BuildProfile.ets`、`uikit/BuildProfile.ets` 未提交内容未被触碰。
+
+## 19. 自动备份写入链失败当日退避（2026-12-13，无真机阶段）
+
+### 动机
+
+第 18 节记录的失败形态（发布后校验 fail-closed）下，`checkAndAutoBackup` 的既有规则是「`CLOUD_SYNC_LAST_TIME` 不是今天才备份」，而写入链失败不更新该时间——当天每次冷启动都会再自动备份一次：创建备份 → 隔离 → 删除 → 同步传播删除，反复空转并持续刷新失败横幅。本节把自动备份在写入链失败后收敛为「当天不再自动重试」；手动备份完全不受影响。
+
+### 规则
+
+- 新键 `app_cloud_auto_backup_failed_at`（`PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT`，unix 毫秒字符串，默认 `'0'`），记录最近一次「写入链失败」的自动备份尝试开始时刻。
+- 判定收敛在纯函数 `shouldAutoBackup(lastSuccessTs, lastFailedAttemptTs, nowTs)`（`CloudBackupManager.ets` 导出，自身不读时钟）：今天已成功备份 → false；今天已有写入链失败的自动尝试 → false；否则 true。日历日比较按本地年/月/日字段，实现为 `SyncTimeHelper.isSameLocalDay`（`isToday` 委托同一实现，行为不变）；非正时间戳永不视为「今天」。
+- 写入链失败定义：失败状态键落在 `DEVICE_INFO / SNAPSHOT / ENCRYPT / WRITE / STAGED_VERIFY / PUBLISH / POST_PUBLISH_VERIFY`——即 `performBackupToCloud` 的前六个失败出口（设备身份不可用、快照读取失败、加密失败、写入/暂存校验/发布的 IO 或格式失败、`guard.verified` 释放失败、发布后校验未通过）。六个出口收敛到私有 `writeChainFailure(stage, reason, detail?)`：落失败键与置 `CloudBackupActionResult.writeChainFailed` 由同一处产生，不会日后各改各的。
+- 不算写入链失败（标记保持 false，不影响当日门禁）：被门禁/未登录/未就绪/清理未排空阻断的尝试（它们本来就不落失败键，绝不能把环境阻断压成当日退避）；`ROTATE / ICON / SYNC`（备份文件已发布并通过校验，保持每次冷启动重试的现有行为）；`runAction` 兜底 catch 的 UNKNOWN（不落失败键）。
+- 不以 `reason` 反推分类：`CLEANUP_PENDING` 在「管线开工前阻断」与「轮换阶段失败」之间复用，结果标记只由写入链出口置真。
+- 落键值是尝试开始时刻（`checkAndAutoBackup` 在发起尝试前取一次 `now`，判定与落键同口径）：23:59 开始、次日 00:01 才失败的尝试按前一天计，新的一天允许再试。
+- 手动 `backupToCloudResult` 不经过该门禁，从不写此键；手动成功后当天已有备份，由既有「今日已备份」规则自然跳过。无 UI 改动。
+- 时钟：生产读系统墙钟；测试可经 `CloudBackupTestDeps.now` 注入（仅 `checkAndAutoBackup` 消费）。新增用例全部使用显式注入时刻构造日期边界，不依赖 LocalUnit 桩时钟或真实墙钟——阶段调研确认 LocalUnit 的 `Date.now()` 为不随墙钟推进的桩值，不为其建立与 `new Date()` 的对齐断言，日期关系全部由显式时间戳表达。
+
+### 生命周期重置
+
+与 `CLOUD_SYNC_LAST_TIME` 的重置同条件同步清成 `'0'`（用户清空备份或重新登录后，期望下一次冷启动能重新自动备份）：
+
+1. `CloudBackupManager` 清空云备份成功且范围非 `SAME_NAME`（与 `LAST_TIME` 重置在同一分支）；
+2. `Index.ets` 分布式账号登出广播处理；
+3. `SheetCoordinator.ets` 登出确认。
+
+全仓 grep 确认 `CLOUD_SYNC_LAST_TIME` 的写 `'0'` 点仅此三处（详情页只读该键），无遗漏。
+
+### 已执行的验证（本机，2026-12-13）
+
+- LocalUnit：`Tests run: 767, Failure: 0, Error: 0, Pass: 767, Ignore: 0`（提交点 760 + 新增 7：`SyncTimeHelper.isSameLocalDay` 直接单测 1 例、退避纯函数规则 1 例、经生产 `checkAndAutoBackup` 的写入链退避/阻断不落键/发布后失败仍重试/手动不落键 4 例、清空重置与 `SAME_NAME` 保留 1 例），已核对结果文件更新时间为本次运行生成。
+- Node 全量 `npm test`：451/451 通过（提交点 447 + 新增 2 条确定性用例「写入链失败当日跳过、次日恢复」与「发布后失败仍重试、手动不落键」；夹具改为加载真实 `SyncTimeHelper.ets`，`parseStoredTimestamp`/`isSameLocalDay` 均为生产实现；全量计数含既有机制——`cloud-backup-restore.test.mjs` 被 `cloud-backup-publication-guard.test.mjs` 导入后其用例在该进程重复注册执行一次，故 +2 条用例在全量计数中显示为 +4；guard 套件单跑 103/103）。
+- 覆盖率门禁：逻辑层行 77.21%（7034/9110）、分支 71.19%（2061/2895），高于已提交基线 75.1%/70.28%，未回退；诊断隐私门禁与资源键检查通过。
+- 变异验证：将 `shouldAutoBackup` 的当日失败规则临时改为恒不生效后重跑，LocalUnit 恰好 2 条新用例变红（`should_auto_backup_pure_rules_with_explicit_timestamps`、`auto_backup_write_chain_failure_backs_off_for_rest_of_day`），其余 765 条不受影响；Node 恰好 `auto backup write-chain failure backs off for the rest of the local day` 变红。还原后与变异前副本 `cmp` 字节一致。
+
+### 未执行（无设备，留待真机）
+
+- 冷启动自动备份链路（账号初始化后触发 `checkAndAutoBackup`）未在真机复现或回归；真实墙钟跨午夜边界（23:59 开始、00:01 失败按前一天计）未实测。
+- 登出/清空备份后新键在真机上的持久化与下一次冷启动行为未验证。

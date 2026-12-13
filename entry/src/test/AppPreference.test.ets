@@ -68,6 +68,7 @@ export default function appPreferenceTest() {
       expect(AppPreference.getPreference(PREF_KEYS.DEBUG_MODE_ON) as boolean).assertFalse();
       expect(AppPreference.getPreference(PREF_KEYS.WANT_URI) as string).assertEqual('');
       expect(AppPreference.getPreference(PREF_KEYS.CLOUD_SYNC_LAST_TIME) as string).assertEqual('0');
+      expect(AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT) as string).assertEqual('0');
       expect(AppPreference.getPreference(PREF_KEYS.APPEARANCE_COLOR_MODE) as number)
         .assertEqual(SettingColorMode.System);
       expect(AppPreference.getPreference(PREF_KEYS.APPEARANCE_IMMERSIVE_ENABLE) as boolean).assertTrue();
@@ -127,6 +128,7 @@ export default function appPreferenceTest() {
         PREF_KEYS.DEBUG_MODE_ON, PREF_KEYS.SAFETY_LOCK_ENABLE, PREF_KEYS.SAFETY_PRIVACY_ENABLE,
         PREF_KEYS.APPEARANCE_COLOR_MODE, PREF_KEYS.APPEARANCE_ITEM_HEIGHT, PREF_KEYS.WANT_URI,
         PREF_KEYS.DB_RDS_SYNC_ENABLE, PREF_KEYS.CLOUD_SYNC_LAST_TIME, PREF_KEYS.SHOW_GUIDE_TIPS,
+        PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT,
         PREF_KEYS.APPEARANCE_IMMERSIVE_ENABLE, PREF_KEYS.APPEARANCE_IMMERSIVE_STYLE,
         PREF_KEYS.MASTER_KEY_DEPRECATION_ACKNOWLEDGED, PREF_KEYS.ASSET_MIGRATION_DONE,
       ];

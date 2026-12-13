@@ -1081,6 +1081,8 @@ struct Index {
             }
             AppPreference.setPreference(PREF_KEYS.APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE, false);
             AppPreference.setPreference(PREF_KEYS.CLOUD_SYNC_LAST_TIME, '0');
+            // 重新登录后期望下一次冷启动能重新自动备份：登出同步清除当日退避键。
+            AppPreference.setPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT, '0');
           });
         }
       });

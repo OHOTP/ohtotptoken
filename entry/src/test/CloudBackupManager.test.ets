@@ -27,6 +27,7 @@ import {
   CloudSyncFailureState,
   CloudSyncStarter,
   PREF_KEYS,
+  shouldAutoBackup,
   TokenConfig,
   TokenGroup,
   otpType,
@@ -425,12 +426,16 @@ interface TestRig {
   sync: FakeSync;
   cache: FakeFileCacher;
   sleeper: RecordingSleeper;
+  /** 自动备份门禁的注入时钟（checkAndAutoBackup 专用）；默认取 stub Date.now() 保持既有用例行为。 */
+  nowTs: number;
 }
 
 function freshRig(): TestRig {
   CloudBackupCrypto.useEngineForTest(new XorBackupEngine(), new PureTsCodec());
   AppPreference.setPreference(PREF_KEYS.CLOUD_SYNC_LAST_TIME, '');
   AppPreference.setPreference(PREF_KEYS.CLOUD_SYNC_LAST_FAILURE, '');
+  // 自动备份当日退避键复位，避免同一 stub 时钟日下用例互相污染
+  AppPreference.setPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT, '0');
   // 复位静态偏好与单例，隔离套件间污染
   AppPreference.setPreference(PREF_KEYS.APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE, false);
   AppPreference.setPreference(PREF_KEYS.ICON_PACK_CLOUD_SYNC_TIME, '');
@@ -447,6 +452,7 @@ function freshRig(): TestRig {
     icons: new FakeIcons(),
     sync: new FakeSync(),
     sleeper: new RecordingSleeper(),
+    nowTs: Date.now(),
   };
   bindRig(rig);
   return rig;
@@ -459,7 +465,7 @@ function bindRig(rig: TestRig): void {
   CloudBackupManager.getInstance().useDepsForTest({
     fs: rig.fs, account: rig.account, device: rig.device, tokens: rig.tokens,
     groups: rig.groups, icons: rig.icons, sync: rig.sync, cache: rig.cache,
-    sleeper: rig.sleeper, cloudDir: '/cloud',
+    sleeper: rig.sleeper, now: () => rig.nowTs, cloudDir: '/cloud',
   });
 }
 
@@ -1290,6 +1296,179 @@ export default function cloudBackupManagerTest() {
 
       await CloudBackupManager.getInstance().checkAndAutoBackup();
       expect(rig.fs.written.size).assertEqual(0);
+    });
+
+    it('should_auto_backup_pure_rules_with_explicit_timestamps', 0, () => {
+      // 全部使用显式时间戳，不依赖墙钟或桩时钟
+      const now = new Date(2026, 5, 15, 12, 0, 0).getTime();
+      const sameDayEarly = new Date(2026, 5, 15, 0, 5, 0).getTime();
+      const sameDayLate = new Date(2026, 5, 15, 23, 50, 0).getTime();
+      const yesterday = new Date(2026, 5, 14, 23, 50, 0).getTime();
+      // 今天已成功备份 → false（现有规则）
+      expect(shouldAutoBackup(now, 0, now)).assertFalse();
+      // 今天已有写入链失败的自动尝试 → false（新规则；00:05 失败，23:50 再判仍跳过）
+      expect(shouldAutoBackup(0, sameDayEarly, sameDayLate)).assertFalse();
+      // 昨天失败且今天未成功 → true
+      expect(shouldAutoBackup(0, yesterday, now)).assertTrue();
+      // 都没有 → true
+      expect(shouldAutoBackup(0, 0, now)).assertTrue();
+      // 0/负时间戳永不视为「今天」
+      expect(shouldAutoBackup(0, -5, now)).assertTrue();
+      expect(shouldAutoBackup(-1, 0, now)).assertTrue();
+      expect(shouldAutoBackup(0, 0, 0)).assertTrue();
+      // 跨月边界：05-31 23:00 失败 → 06-01 01:00 允许再试
+      const may31 = new Date(2026, 4, 31, 23, 0, 0).getTime();
+      const jun1 = new Date(2026, 5, 1, 1, 0, 0).getTime();
+      expect(shouldAutoBackup(0, may31, jun1)).assertTrue();
+      // 跨年边界：12-31 23:00 失败 → 次年 01-01 01:00 允许再试
+      const dec31 = new Date(2026, 11, 31, 23, 0, 0).getTime();
+      const jan1 = new Date(2027, 0, 1, 1, 0, 0).getTime();
+      expect(shouldAutoBackup(0, dec31, jan1)).assertTrue();
+      // 同一天两端（00:05 与 23:50）仍算同一天
+      expect(shouldAutoBackup(sameDayEarly, 0, sameDayLate)).assertFalse();
+    });
+
+    it('auto_backup_write_chain_failure_backs_off_for_rest_of_day', 0, async () => {
+      const rig = freshRig();
+      rig.tokens.list = [makeToken('u1', 'secret1')];
+      AppPreference.setPreference(PREF_KEYS.APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE, true);
+      const nowTs = new Date(2026, 5, 15, 9, 0, 0).getTime();
+      rig.nowTs = nowTs;
+      const fs = new PostPublishRetryFs();
+      // 发布后校验持续读回失败：属写入链失败 → 当日退避
+      fs.formalReadFailuresLeft = 99;
+      CloudBackupManager.getInstance().useDepsForTest({
+        fs: fs, account: rig.account, device: rig.device, tokens: rig.tokens,
+        groups: rig.groups, icons: rig.icons, sync: rig.sync, cache: rig.cache,
+        sleeper: rig.sleeper, now: () => rig.nowTs, cloudDir: '/cloud',
+      });
+
+      await CloudBackupManager.getInstance().checkAndAutoBackup();
+      // 落键值是尝试开始时刻（注入时钟），不是失败时刻
+      expect(AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT)).assertEqual(`${nowTs}`);
+      const failure = CloudSyncFailureState.read();
+      expect(failure !== null).assertTrue();
+      if (failure !== null) {
+        expect(failure.stage).assertEqual(CloudSyncFailureStage.POST_PUBLISH_VERIFY);
+        expect(failure.reason).assertEqual(CloudBackupFailureReason.POST_VERIFY_FAILED);
+      }
+      const readsAfterFirst = fs.formalReadAttempts;
+      const syncsAfterFirst = rig.sync.startCalls;
+      const deletesAfterFirst = fs.deletedPaths.length;
+
+      // 同日第二次冷启动：不再写文件、不再提交同步、不再尝试删除
+      await CloudBackupManager.getInstance().checkAndAutoBackup();
+      expect(fs.formalReadAttempts).assertEqual(readsAfterFirst);
+      expect(rig.sync.startCalls).assertEqual(syncsAfterFirst);
+      expect(fs.deletedPaths.length).assertEqual(deletesAfterFirst);
+
+      // 次日恢复自动重试
+      rig.nowTs = new Date(2026, 5, 16, 9, 0, 0).getTime();
+      await CloudBackupManager.getInstance().checkAndAutoBackup();
+      expect(fs.formalReadAttempts > readsAfterFirst).assertTrue();
+      expect(rig.sync.startCalls > syncsAfterFirst).assertTrue();
+    });
+
+    it('auto_backup_blocked_attempts_never_write_backoff_key', 0, async () => {
+      // 未登录：提前返回，不发起尝试也不落键
+      const loggedOut = freshRig();
+      AppPreference.setPreference(PREF_KEYS.APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE, true);
+      loggedOut.account.login = false;
+      await CloudBackupManager.getInstance().checkAndAutoBackup();
+      expect(AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT)).assertEqual('0');
+
+      // 开关关闭：同样不落键
+      freshRig();
+      AppPreference.setPreference(PREF_KEYS.APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE, false);
+      await CloudBackupManager.getInstance().checkAndAutoBackup();
+      expect(AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT)).assertEqual('0');
+
+      // 闸门忙（清空进行中）：尝试被阻断（不落失败键），退避键也必须保持原值
+      const busy = freshRig();
+      await seedBackup(busy, 140, '{"tokens":[]}', 'odid-A');
+      AppPreference.setPreference(PREF_KEYS.APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE, true);
+      const manager = CloudBackupManager.getInstance();
+      const phase = new DeferredPhase();
+      busy.icons.clearPhase = phase;
+      const clearing = manager.clearCloudStorageResult();
+      try {
+        await cloudTestTurn();
+        await manager.checkAndAutoBackup();
+        expect(AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT)).assertEqual('0');
+      } finally {
+        phase.complete();
+        await clearing;
+      }
+    });
+
+    it('auto_backup_post_publish_failure_still_retries_on_next_call', 0, async () => {
+      const rig = freshRig();
+      rig.tokens.list = [makeToken('u1', 'secret1')];
+      AppPreference.setPreference(PREF_KEYS.APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE, true);
+      // 同步提交失败发生在发布并通过校验之后：不属写入链失败
+      rig.sync.fail = true;
+
+      await CloudBackupManager.getInstance().checkAndAutoBackup();
+      expect(AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT)).assertEqual('0');
+      const failure = CloudSyncFailureState.read();
+      expect(failure !== null).assertTrue();
+      if (failure !== null) {
+        expect(failure.stage).assertEqual(CloudSyncFailureStage.SYNC);
+        expect(failure.reason).assertEqual(CloudBackupFailureReason.SYNC_FAILED);
+      }
+      expect(rig.sync.startCalls).assertEqual(1);
+
+      // 同日第二次冷启动：照常再次执行（现有行为保持），退避键始终不落
+      await CloudBackupManager.getInstance().checkAndAutoBackup();
+      expect(rig.sync.startCalls).assertEqual(2);
+      expect(AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT)).assertEqual('0');
+    });
+
+    it('manual_backup_failure_flags_write_chain_but_never_writes_backoff_key', 0, async () => {
+      const rig = freshRig();
+      rig.tokens.list = [makeToken('u1', 'secret1')];
+      const fs = new PostPublishRetryFs();
+      fs.formalReadFailuresLeft = 99;
+      CloudBackupManager.getInstance().useDepsForTest({
+        fs: fs, account: rig.account, device: rig.device, tokens: rig.tokens,
+        groups: rig.groups, icons: rig.icons, sync: rig.sync, cache: rig.cache,
+        sleeper: rig.sleeper, now: () => rig.nowTs, cloudDir: '/cloud',
+      });
+
+      // 手动备份的写入链失败：结果带标记，但不写退避键
+      const result = await CloudBackupManager.getInstance().backupToCloudResult();
+      expect(result.writeChainFailed).assertTrue();
+      expect(result.reason).assertEqual(CloudBackupFailureReason.POST_VERIFY_FAILED);
+      expect(AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT)).assertEqual('0');
+
+      // 发布后阶段失败：不置写入链标记
+      const postRig = freshRig();
+      postRig.tokens.list = [makeToken('u1', 'secret1')];
+      postRig.sync.fail = true;
+      const postPublish = await CloudBackupManager.getInstance().backupToCloudResult();
+      expect(postPublish.writeChainFailed).assertFalse();
+      expect(postPublish.localComplete).assertTrue();
+      expect(postPublish.reason).assertEqual(CloudBackupFailureReason.SYNC_FAILED);
+      expect(AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT)).assertEqual('0');
+    });
+
+    it('clear_storage_resets_backoff_key_like_last_time_but_same_name_keeps_it', 0, async () => {
+      const rig = freshRig();
+      // 当前安装（默认设备名）与其他名称设备各一份
+      await seedBackup(rig, 9800, '{"tokens":[]}', 'odid-A');
+      await seedBackup(rig, 9810, '{"tokens":[]}', 'odid-B', 'OtherDev');
+      AppPreference.setPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT, '1700000000000');
+
+      // SAME_NAME 范围成功：与 CLOUD_SYNC_LAST_TIME 的既有语义一致——都不重置
+      await CloudBackupManager.getInstance().clearDeviceNameCloudStorage();
+      expect(AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT)).assertEqual('1700000000000');
+      expect(AppPreference.getPreference(PREF_KEYS.CLOUD_SYNC_LAST_TIME)).assertEqual('');
+
+      // 全量清空成功：LAST_TIME 与退避键同条件重置（用户清空后期望下次冷启动重新自动备份）
+      const result = await CloudBackupManager.getInstance().clearCloudStorage();
+      expect(result).assertTrue();
+      expect(AppPreference.getPreference(PREF_KEYS.CLOUD_SYNC_LAST_TIME)).assertEqual('0');
+      expect(AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT)).assertEqual('0');
     });
 
     it('restore_invalid_record_returns_false_without_writes', 0, async () => {

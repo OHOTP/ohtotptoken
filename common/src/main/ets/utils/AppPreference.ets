@@ -87,6 +87,8 @@ export enum PREF_KEYS {
   DB_RDS_CLOUD_SYNC_ENABLE = 'app_db_rds_cloud_sync_enable',
   /** 云端同步最后时间 */
   CLOUD_SYNC_LAST_TIME = 'app_cloud_sync_last_time',
+  /** 自动备份当日退避：最近一次「写入链失败」的自动备份尝试开始时刻（unix 毫秒字符串，'0'=无） */
+  CLOUD_AUTO_BACKUP_FAILED_AT = 'app_cloud_auto_backup_failed_at',
   /** 最近一次云备份失败状态（固定枚举结构 JSON，详见 CloudSyncFailureState） */
   CLOUD_SYNC_LAST_FAILURE = 'app_cloud_sync_last_failure',
   /** KV数据库同步时间 */
@@ -566,6 +568,8 @@ export class AppPreference {
     [PREF_KEYS.DB_RDS_CLOUD_SYNC_ENABLE, false],
     // 云端同步最后时间
     [PREF_KEYS.CLOUD_SYNC_LAST_TIME, '0'],
+    // 自动备份当日退避：最近一次写入链失败的自动尝试开始时刻（'0'=无，详见 CloudBackupManager.shouldAutoBackup）
+    [PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT, '0'],
     [PREF_KEYS.CLOUD_SYNC_LAST_FAILURE, ''],
     // 数据库是否启用跨设备流转
     [PREF_KEYS.DB_RDS_SYNC_ENABLE, false],

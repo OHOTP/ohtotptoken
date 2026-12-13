@@ -15,9 +15,9 @@ async function transpile(name) {
     .replace(/\bexport\s+/g, '') };
 }
 // Each module gets its own lexical scope (Diagnostics and LastFailure both declare STAGES/REASONS).
-const sources = await Promise.all(['CloudBackupDiagnostics.ets', 'CloudBackupMetadata.ets', 'CloudBackupCrypto.ets',
-  'CloudBackupResult.ets', 'CloudSyncLastFailure.ets', 'CloudBackupOperationGate.ets', 'CloudBackupStaging.ets',
-  'CloudBackupPublicationGuard.ets', 'CloudBackupManager.ets'].map(transpile));
+const sources = await Promise.all(['CloudBackupDiagnostics.ets', 'SyncTimeHelper.ets', 'CloudBackupMetadata.ets',
+  'CloudBackupCrypto.ets', 'CloudBackupResult.ets', 'CloudSyncLastFailure.ets', 'CloudBackupOperationGate.ets',
+  'CloudBackupStaging.ets', 'CloudBackupPublicationGuard.ets', 'CloudBackupManager.ets'].map(transpile));
 const ID = 'otp_backup_1745385600000.enc';
 const CLOUD = '/synthetic/cloud';
 const KEY = 'SYNTHETIC_ACCOUNT_KEY';
@@ -136,8 +136,10 @@ export function setup() {
     fileIoDiagnosticCode: error => typeof error?.code === 'number' ? error.code : undefined,
     AppPreference: { getPreference: key => preferences.get(key) ?? '', setPreference: (key, value) => preferences.set(key, value),
       saveEnabledPacks: packs => captures.packs.push(packs) },
-    PREF_KEYS: { CLOUD_SYNC_LAST_TIME: 'last', CLOUD_SYNC_LAST_FAILURE: 'failure', APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE: 'enable' },
-    SyncTimeHelper: { formatTimestamp: () => 'Synthetic date' },
+    PREF_KEYS: { CLOUD_SYNC_LAST_TIME: 'last', CLOUD_SYNC_LAST_FAILURE: 'failure',
+      APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE: 'enable', CLOUD_AUTO_BACKUP_FAILED_AT: 'autoFailedAt' },
+    // SyncTimeHelper 为真实生产模块（见 sources 清单），此处只补它的 CommonUtils 依赖
+    padZero: n => (n < 10 ? `0${n}` : `${n}`),
     parseBackupTimestamp: name => Number(name.slice('otp_backup_'.length, -4)),
     BACKUP_FILE_PREFIX: 'otp_backup_', BACKUP_FILE_EXT: '.enc',
     TokenIconPacks: { enabled_packs: [], aegis_icon_packs: [] }, sanitizedTokenForBackup: value => value,
@@ -170,10 +172,13 @@ export function setup() {
   };
   const publication = new api.MemoryCloudBackupPublicationPort(fs);
   deps.publication = publication;
+  // 自动备份门禁的注入时钟（仅 checkAndAutoBackup 消费）；固定默认值保证用例不依赖真实墙钟。
+  const clock = { nowTs: 1745385600000 };
+  deps.now = () => clock.nowTs;
   const manager = api.CloudBackupManager.getInstance();
   manager.useDepsForTest(deps);
   return { api, manager, crypto, cryptoEngine, captures, behavior, account, files, lines, contexts, deps,
-    publication, preferences,
+    publication, preferences, clock,
     put: content => files.set(`${CLOUD}/${ID}`, content),
     restore: () => manager.restoreFromBackupRecordResult(ID),
     async encrypted(text = JSON.stringify(payload())) {
@@ -523,6 +528,66 @@ test('persistent post-publish verify failure keeps terminal state inside the per
   assert.ok(hasEvent(fixture, 'POST_PUBLISH_VERIFY', 'FAIL', 'IO_ERROR'));
   // POST_VERIFY_FAILED 在 BACKUP_END 的既有原因映射是 MISMATCH，不因重试改变。
   assert.ok(hasEvent(fixture, 'BACKUP_END', 'FAIL', 'MISMATCH'));
+  privateDiagnostics(fixture);
+});
+
+test('auto backup write-chain failure backs off for the rest of the local day', async () => {
+  const fixture = setup();
+  fixture.preferences.set('enable', true);
+  // 全部时刻为显式本地时间：today 由注入时钟定义，不依赖真实墙钟
+  const at = (monthIndex, dayOfMonth, hour) => new Date(2026, monthIndex, dayOfMonth, hour).getTime();
+  fixture.clock.nowTs = at(0, 12, 10);
+  fixture.behavior.formalReadFailure = true; // 发布后校验持续读回失败：写入链失败
+
+  await fixture.manager.checkAndAutoBackup();
+  // 落键值是尝试开始时刻（注入时钟），失败键记录发布后校验阶段
+  assert.equal(fixture.preferences.get('autoFailedAt'), String(fixture.clock.nowTs));
+  assert.ok(String(fixture.preferences.get('failure')).includes('POST_PUBLISH_VERIFY'));
+  const syncsAfterFirst = fixture.captures.sync;
+  const deletesAfterFirst = fixture.captures.deletes;
+
+  // 同日第二次冷启动：退避生效，不再尝试
+  await fixture.manager.checkAndAutoBackup();
+  assert.equal(fixture.captures.sync, syncsAfterFirst);
+  assert.equal(fixture.captures.deletes, deletesAfterFirst);
+
+  // 次日恢复自动重试
+  fixture.clock.nowTs = at(0, 13, 10);
+  await fixture.manager.checkAndAutoBackup();
+  assert.ok(fixture.captures.sync > syncsAfterFirst);
+  privateDiagnostics(fixture);
+});
+
+test('auto backup post-publish failure still retries and manual path never writes the backoff key', async () => {
+  const fixture = setup();
+  fixture.preferences.set('enable', true);
+  // 预置默认值语义（生产 AppPreference 默认 '0'；夹具的伪偏好表无默认值兜底）
+  fixture.preferences.set('autoFailedAt', '0');
+  fixture.clock.nowTs = new Date(2026, 6, 20, 8, 30).getTime();
+  fixture.behavior.failSync = true; // 同步失败发生在发布并通过校验之后：非写入链
+
+  await fixture.manager.checkAndAutoBackup();
+  assert.equal(fixture.preferences.get('autoFailedAt'), '0');
+  assert.ok(String(fixture.preferences.get('failure')).includes('SYNC'));
+  assert.equal(fixture.captures.sync, 1);
+
+  // 同日第二次冷启动照常再试（现有行为保持）
+  await fixture.manager.checkAndAutoBackup();
+  assert.equal(fixture.captures.sync, 2);
+  assert.equal(fixture.preferences.get('autoFailedAt'), '0');
+
+  // 生产 backupToCloudResult 的 writeChainFailed 标记：写入链失败置真、发布后失败不置；
+  // 手动链路在任何失败形态下都不写退避键。
+  fixture.behavior.failSync = false;
+  fixture.behavior.formalReadFailure = true;
+  assert.equal((await fixture.manager.backupToCloudResult()).writeChainFailed, true);
+  assert.equal(fixture.preferences.get('autoFailedAt'), '0');
+  fixture.behavior.formalReadFailure = false;
+  fixture.behavior.failSync = true;
+  const postPublish = await fixture.manager.backupToCloudResult();
+  assert.equal(postPublish.writeChainFailed, false);
+  assert.equal(postPublish.localComplete, true);
+  assert.equal(fixture.preferences.get('autoFailedAt'), '0');
   privateDiagnostics(fixture);
 });
 
