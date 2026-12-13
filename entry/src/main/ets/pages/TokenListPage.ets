@@ -1,7 +1,7 @@
 import { dialogSystemMaterial } from 'common';
 import { TokenItem } from "../components/TokenItem";
 import { QRCodeDialog } from 'uikit';
-import { AppPreference, TokenPreference, EVENT_NAMES, PREF_KEYS } from 'common';
+import { AppPreference, TokenPreference, EVENT_NAMES, PREF_KEYS, ExpandedTokenStore } from 'common';
 import { otpType, TokenConfig, TokenConfigVM } from 'common';
 import { TokenStore } from 'common';
 import { convertToken2URI } from 'common';
@@ -85,6 +85,8 @@ export struct TokenListPage {
       }
       return vm;
     });
+    // 展开的令牌被删除或因分组过滤不可见时，清理全局展开状态，避免残留指向已消失的卡片。
+    ExpandedTokenStore.getInstance().clearIfMissing(next.map((vm: TokenConfigVM): string => vm.config.TokenUUID));
     this.dataSource.updateData(next);
   }
 

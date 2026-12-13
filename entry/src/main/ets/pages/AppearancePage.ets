@@ -6,8 +6,8 @@ import { SubItemDivider } from '../components/SubItemDivider';
 import { SubItemToggle } from '../components/SubItemToggle';
 import { TokenItem } from '../components/TokenItem';
 import { PageScaffold } from '../components/PageScaffold';
-import { AppPreference, TokenPreference, EVENT_NAMES, PREF_KEYS, SettingHiddenTokenType,
-  SettingTokenProgressType, AVAILABLE_HIDDEN_TOKEN_TYPES, AVAILABLE_TOKEN_PROGRESS_TYPES,
+import { AppPreference, TokenPreference, EVENT_NAMES, PREF_KEYS,
+  SettingTokenProgressType, AVAILABLE_TOKEN_PROGRESS_TYPES,
   AVAILABLE_TOKEN_SEPARATORS } from 'common';
 import { nowUnixSeconds, otpType, TokenConfig } from 'common';
 import { systemDateTime } from '@kit.BasicServicesKit';
@@ -217,20 +217,6 @@ export struct AppearancePage {
 
             ListItem() {
               SettingItem({ title: $r('app.string.custom_layout') }) {
-                SubItemEnumSelect({
-                  icon: $r('sys.symbol.circle_lefthalf_inset_filled'),
-                  title: $r('app.string.hidden_token_type'),
-                  options: AVAILABLE_HIDDEN_TOKEN_TYPES,
-                  selected: this.token_preference.app_appearance_hidden_token_type ?? SettingHiddenTokenType.STANDARD,
-                  description: $r('app.string.hidden_token_type_desc'),
-                  onChange: (value: number) => {
-                    AppPreference.setPreference(PREF_KEYS.APPEARANCE_HIDDEN_TOKEN_TYPE, value);
-                    this.token_preference.app_appearance_hidden_token_type = value;
-                  }
-                })
-
-                SubItemDivider()
-
                 SubItemEnumSelect({
                   icon: $r('sys.symbol.arrow_counterclockwise_clock'),
                   title: $r('app.string.token_progress_type'),
