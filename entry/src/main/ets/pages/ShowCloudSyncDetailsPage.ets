@@ -5,7 +5,7 @@ import { HdsNavDestination, HdsNavDestinationTitleMode, ScrollEffectType } from 
 import {
   AppPreference, AppWindowInfo, CloudBackupActionResult, CloudBackupDiagnostics, CloudBackupFailureReason, CloudBackupManager,
   CloudBackupSyncError, CloudBackupSyncService, CloudBackupSyncSnapshot, CloudBackupSyncState,
-  CloudSyncFailureStage, CloudSyncFailureState, CloudSyncFailureView, cloudSyncFailureView,
+  CloudSyncFailureDetail, CloudSyncFailureStage, CloudSyncFailureState, CloudSyncFailureView, cloudSyncFailureView,
   CommonConstants, DiagnosticKind, DiagnosticReason, DiagnosticResult, DiagnosticStage, DiagnosticUiAction,
   dialogSystemMaterial, HuaweiAccountManager, IconPackCloudBackup, IconPackSyncState,
   PREF_KEYS, showSnackBar, SnackBarNotifyType, SyncTimeHelper
@@ -154,6 +154,27 @@ export struct ShowCloudSyncDetailsPage {
   private lastFailureReasonText(view: CloudSyncFailureView): ResourceStr {
     if (!view.knownReason) { return $r('app.string.cloud_backup_unknown_error'); }
     return this.failureText(view.reason, $r('app.string.cloud_backup_unknown_error'));
+  }
+
+  /**
+   * 失败子原因文案：仅发布后校验阶段可能携带（视图层已做白名单+阶段配对校验）。
+   * default 分支只为满足编译器全路径返回，实际渲染由 build 中的 detail !== undefined 条件守卫。
+   */
+  private lastFailureDetailText(view: CloudSyncFailureView): ResourceStr {
+    switch (view.detail) {
+      case CloudSyncFailureDetail.POST_VERIFY_READ_FAILED:
+        return $r('app.string.cloud_backup_failure_detail_read_failed');
+      case CloudSyncFailureDetail.POST_VERIFY_EMPTY:
+        return $r('app.string.cloud_backup_failure_detail_empty');
+      case CloudSyncFailureDetail.POST_VERIFY_INVALID_HEADER:
+        return $r('app.string.cloud_backup_failure_detail_invalid_header');
+      case CloudSyncFailureDetail.POST_VERIFY_DECODE_UNAVAILABLE:
+        return $r('app.string.cloud_backup_failure_detail_decode_unavailable');
+      case CloudSyncFailureDetail.POST_VERIFY_MISMATCH:
+        return $r('app.string.cloud_backup_failure_detail_mismatch');
+      default:
+        return $r('app.string.cloud_backup_unknown_error');
+    }
   }
 
   private refreshOperationState(): void {
@@ -312,6 +333,14 @@ export struct ShowCloudSyncDetailsPage {
                   Text(this.lastFailureReasonText(this.lastFailure))
                     .fontSize($r('sys.float.ohos_id_text_size_body2'))
                     .fontColor($r('sys.color.ohos_id_color_warning'))
+                  // 校验详情行：仅发布后校验失败且携带已知子原因时渲染（内联响应式绑定）。
+                  if (this.lastFailure !== null && this.lastFailure.detail !== undefined) {
+                    Text($r('app.string.cloud_backup_failure_detail_label'))
+                      .fontSize($r('sys.float.ohos_id_text_size_body2')).fontColor($r('sys.color.font_secondary'))
+                    Text(this.lastFailureDetailText(this.lastFailure))
+                      .fontSize($r('sys.float.ohos_id_text_size_body2'))
+                      .fontColor($r('sys.color.ohos_id_color_warning'))
+                  }
                   Text($r('app.string.cloud_backup_last_failure_feedback'))
                     .fontSize($r('sys.float.ohos_id_text_size_caption'))
                     .fontColor($r('sys.color.ohos_id_color_warning'))

@@ -2768,6 +2768,30 @@
       "value": "發布後校驗未通過，備份暫不可用"
     },
     {
+      "name": "cloud_backup_failure_detail_label",
+      "value": "校驗詳情"
+    },
+    {
+      "name": "cloud_backup_failure_detail_read_failed",
+      "value": "重新讀取備份檔案失敗"
+    },
+    {
+      "name": "cloud_backup_failure_detail_empty",
+      "value": "讀取到的備份檔案內容為空"
+    },
+    {
+      "name": "cloud_backup_failure_detail_invalid_header",
+      "value": "備份檔案頭無效"
+    },
+    {
+      "name": "cloud_backup_failure_detail_decode_unavailable",
+      "value": "備份解碼服務不可用"
+    },
+    {
+      "name": "cloud_backup_failure_detail_mismatch",
+      "value": "備份檔案頭與本次備份不一致"
+    },
+    {
       "name": "cloud_backup_clear_result_deleted",
       "value": "已清理 %d 份雲端備份"
     },

@@ -2768,6 +2768,30 @@
       "value": "Post-publish verification failed; the backup is unavailable"
     },
     {
+      "name": "cloud_backup_failure_detail_label",
+      "value": "Verification details"
+    },
+    {
+      "name": "cloud_backup_failure_detail_read_failed",
+      "value": "Re-reading the backup file failed"
+    },
+    {
+      "name": "cloud_backup_failure_detail_empty",
+      "value": "The backup file content read back was empty"
+    },
+    {
+      "name": "cloud_backup_failure_detail_invalid_header",
+      "value": "The backup file header was invalid"
+    },
+    {
+      "name": "cloud_backup_failure_detail_decode_unavailable",
+      "value": "The backup decoding service was unavailable"
+    },
+    {
+      "name": "cloud_backup_failure_detail_mismatch",
+      "value": "The backup file header did not match this backup"
+    },
+    {
       "name": "cloud_backup_clear_result_deleted",
       "value": "Removed %d cloud backup files"
     },

@@ -82,10 +82,12 @@ function oldBackup(text, version = 2, mode = 1, omitIdentity = false) {
 export function setup() {
   const files = new Map(), lines = [], contexts = [], preferences = new Map();
   const captures = { tokens: [], attempts: 0, notifications: 0, notifyAfterAttempts: [], groups: [], packs: [], sync: 0, icons: 0,
-    reads: 0, stats: 0, lists: 0, writes: 0, publishes: 0, deletes: 0 };
+    reads: 0, stats: 0, lists: 0, writes: 0, publishes: 0, deletes: 0, sleeps: [] };
   const behavior = { failWrite: false, failRead: false, corruptRead: false, failPublish: false,
     failDelete: false, failSync: false, failTokenAt: -1, cleanup: false,
-    formalReadFailure: false, formalOverride: undefined, collideFormal: false, deletedPaths: [] };
+    formalReadFailure: false, formalOverride: undefined, collideFormal: false, deletedPaths: [],
+    // 发布后校验瞬态注入：剩余的正式文件读取失败次数（Node 注入零延迟 sleeper，用例不真睡）。
+    formalReadFailuresLeft: 0 };
   const account = { login: true, key: KEY, isUserLogin() { return this.login; }, unionId() { return this.key; } };
   const fs = {
     async stat(path) {
@@ -98,6 +100,10 @@ export function setup() {
     async readTextFile(path, context) {
       captures.reads++; contexts.push(context);
       if (behavior.failRead || (behavior.formalReadFailure && /\/otp_backup_-?\d+\.enc$/.test(path))) throw nativeError();
+      if (behavior.formalReadFailuresLeft > 0 && /\/otp_backup_-?\d+\.enc$/.test(path)) {
+        behavior.formalReadFailuresLeft--;
+        throw nativeError();
+      }
       return behavior.corruptRead ? '' : files.get(path);
     },
     async writeNewTextFile(path, content, context) {
@@ -158,6 +164,8 @@ export function setup() {
     groups: { currentGroups: () => [], merge: async groups => captures.groups.push(groups) },
     icons: { backupIconPacks: async () => { captures.icons++; return true; }, clearCloudBackup: async () => true },
     sync: { start: async () => { captures.sync++; if (behavior.failSync) throw nativeError(); } },
+    // 发布后校验重试的等待端口：立即返回并记录请求时长，失败用例不真睡 1.2 秒。
+    sleeper: { sleep: async ms => { captures.sleeps.push(ms); } },
     cache: { isCleanupPending: () => behavior.cleanup }, cloudDir: CLOUD,
   };
   const publication = new api.MemoryCloudBackupPublicationPort(fs);
@@ -473,6 +481,48 @@ test('production success paths reuse their operation context without per-file di
   assert.ok(fixture.contexts.length >= 3);
   assert.ok(fixture.contexts.every(context => context === fixture.contexts[0]));
   sameOperation(fixture);
+  privateDiagnostics(fixture);
+});
+
+test('post-publish verify retries transient formal read failures and succeeds without cleanup', async () => {
+  const fixture = setup();
+  // 前两次重读失败、第三次成功：走生产 manager 路径的整体成功收口。
+  fixture.behavior.formalReadFailuresLeft = 2;
+  fixture.preferences.set('failure', JSON.stringify({ failedAt: 1, stage: 'POST_PUBLISH_VERIFY',
+    reason: 'POST_VERIFY_FAILED' }));
+  assert.equal((await fixture.manager.backupToCloudResult()).success, true);
+  // 两次重试前分别等待 300ms、900ms（记录自零延迟 sleeper）。
+  assert.deepEqual(fixture.captures.sleeps, [300, 900]);
+  // 瞬态失败不触发守护清理：无删除、凭据为已验证状态、失败键被成功清除。
+  assert.equal(fixture.captures.deletes, 0);
+  assert.equal(fixture.publication.receipts.size, 1);
+  assert.equal([...fixture.publication.receipts.values()][0].state, 'VERIFIED');
+  assert.equal(fixture.preferences.get('failure'), '');
+  // 诊断只重申既有阶段/字段：同一操作内可见读回失败与最终校验通过，终态不被中间 FAIL 覆盖。
+  assert.ok(hasEvent(fixture, 'POST_PUBLISH_VERIFY', 'FAIL', 'IO_ERROR'));
+  assert.ok(hasEvent(fixture, 'POST_PUBLISH_VERIFY', 'OK'));
+  assert.ok(hasEvent(fixture, 'BACKUP_END', 'OK'));
+  sameOperation(fixture);
+  privateDiagnostics(fixture);
+});
+
+test('persistent post-publish verify failure keeps terminal state inside the per-operation budget', async () => {
+  const fixture = setup();
+  fixture.behavior.formalReadFailure = true;
+  const result = await fixture.manager.backupToCloudResult();
+  assert.equal(result.reason, 'POST_VERIFY_FAILED');
+  assert.deepEqual(fixture.captures.sleeps, [300, 900]);
+  // 正式文件读取 3 次（首发 + 2 次重试），另有暂存回读 1 次。
+  assert.equal(fixture.captures.reads, 4);
+  const emitted = events(fixture);
+  const operation = emitted[0].op;
+  // 失败路径叠加最多 4 条校验事件后仍远低于每操作 32 条预算，终态不被截断。
+  assert.ok(emitted.filter(event => event.op === operation).length < 32);
+  assert.equal(emitted.at(-1).stage, 'BACKUP_END');
+  assert.equal(hasEvent(fixture, 'UNKNOWN', 'UNKNOWN', 'TRUNCATED'), false);
+  assert.ok(hasEvent(fixture, 'POST_PUBLISH_VERIFY', 'FAIL', 'IO_ERROR'));
+  // POST_VERIFY_FAILED 在 BACKUP_END 的既有原因映射是 MISMATCH，不因重试改变。
+  assert.ok(hasEvent(fixture, 'BACKUP_END', 'FAIL', 'MISMATCH'));
   privateDiagnostics(fixture);
 });
 
