@@ -113,23 +113,42 @@ export struct TokenSearchPage {
   @Builder
   SearchBottomBuilder() {
     Column() {
-      // 标题栏内直接设置 Search 材质，保持系统默认尺寸。
-      Search({
-        placeholder: $r('app.string.token_search_placeholder'),
-        value: this.tokenSearchText
+      // 自绘搜索框：`Search` 组件内置的放大镜会被审核工具识别为 30px 的可点击节点
+      // （Issue #229 问题 1：PC 键鼠热区要求 ≥5mm，实测仅 2.9mm），
+      // 这里改为「装饰图标 + TextInput」——图标 hitTestBehavior(None) 不参与命中，
+      // 点击热区由 48vp 高的整行承担。
+      Row({ space: 8 }) {
+        SymbolGlyph($r('sys.symbol.magnifyingglass'))
+          .fontSize(20)
+          .fontColor([$r('sys.color.icon_secondary')])
+          .hitTestBehavior(HitTestMode.None)
+        TextInput({
+          placeholder: $r('app.string.token_search_placeholder'),
+          text: this.tokenSearchText
+        })
+          .id('token_search_input')
+          .layoutWeight(1)
+          .height('100%')
+          .padding(0)
+          .backgroundColor(Color.Transparent)
+          .fontSize(16)
+          .placeholderColor($r('sys.color.font_secondary'))
+          .defaultFocus(true)
+          .onChange((value: string) => {
+            this.tokenSearchText = value;
+            this.filterCurrentTokens(value);
+          })
+      }
+      .width('100%')
+      .height(48)
+      .padding({ left: 16, right: 16 })
+      .borderRadius(24)
+      .backgroundColor(MaterialTheme.surfaceBackground($r('sys.color.comp_background_tertiary')))
+      .systemMaterial(MaterialTheme.systemMaterial(true))
+      .onClick(() => {
+        // 点击图标或空白处也能进入输入态
+        this.getUIContext().getFocusController().requestFocus('token_search_input');
       })
-        .width('100%')
-        .defaultFocus(true)
-        .backgroundColor(MaterialTheme.surfaceBackground($r('sys.color.comp_background_tertiary')))
-        .systemMaterial(MaterialTheme.systemMaterial(true))
-        .onChange((value: string) => {
-          this.tokenSearchText = value;
-          this.filterCurrentTokens(value);
-        })
-        .onSubmit((value: string) => {
-          this.tokenSearchText = value;
-          this.filterCurrentTokens(value);
-        })
     }
     .width('100%')
     .padding({ left: 16, right: 16 })
