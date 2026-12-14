@@ -20,7 +20,7 @@ import {
   CloudBackupPublicationGuard, CloudBackupPublicationPort, MemoryCloudBackupPublicationPort,
   applyCloudPublicationIsolation,
 } from './CloudBackupPublicationGuard';
-import { CloudSyncFailureStage, CloudSyncFailureState } from './CloudSyncLastFailure';
+import { CloudSyncFailureDetail, CloudSyncFailureStage, CloudSyncFailureState } from './CloudSyncLastFailure';
 import { CloudFileCacher, CloudFileCacheLoader, prepareCloudFileRead } from './CloudFileCacheLoader';
 import { CloudBackupTaskHistory, loadBackupHistoryRecords, checkCloudBackupRecords } from './CloudSyncTask';
 import { TokenStore } from './TokenStore';
@@ -35,6 +35,29 @@ import { FsGateway, FileIoFsGateway, fileIoDiagnosticCode } from './StoragePorts
 import { BACKUP_FILE_EXT, BACKUP_FILE_PREFIX, parseBackupTimestamp } from './CommonUtils';
 
 const MAX_BACKUP_COUNT = 5;
+
+/**
+ * 发布后校验的有界重读：首发 + 每个间隔一次重试（当前共 3 次尝试），两次重试前
+ * 分别等待 300ms、900ms。重试只针对「读回失败」（重读抛错/内容为空/header 非法/
+ * 解码不可用），干净的不一致不重试。次数由间隔数组派生（单一来源），调整数组
+ * 即同步调整总次数，避免两边各改各的导致 sleep(undefined) 退化为立即重试。
+ */
+const POST_VERIFY_RETRY_DELAYS_MS: number[] = [300, 900];
+const POST_VERIFY_MAX_ATTEMPTS = 1 + POST_VERIFY_RETRY_DELAYS_MS.length;
+
+/** 可注入的等待实现（发布后校验重试用；测试注入零延迟并记录请求时长）。 */
+export interface CloudBackupSleeper {
+  sleep(ms: number): Promise<void>;
+}
+
+/** 生产默认实现：真实定时等待。 */
+export class TimeoutCloudBackupSleeper implements CloudBackupSleeper {
+  async sleep(ms: number): Promise<void> {
+    await new Promise<void>((resolve: () => void) => {
+      setTimeout(() => resolve(), ms);
+    });
+  }
+}
 
 export interface CloudBackupAccountPort {
   isUserLogin(): boolean;
@@ -81,6 +104,10 @@ export interface CloudBackupTestDeps {
   cloudDir?: string;
   staging?: CloudBackupStaging;
   publication?: CloudBackupPublicationPort;
+  /** 发布后校验重试的等待端口；缺省时使用真实 setTimeout 实现。 */
+  sleeper?: CloudBackupSleeper;
+  /** 自动备份门禁的时钟端口（仅 checkAndAutoBackup 取「当前时刻」用）；缺省读系统墙钟。 */
+  now?: () => number;
   /** Test the production TaskPool branch without calling native filesystem APIs. */
   historyTask?: (root: string, context: DiagnosticContext) => Promise<CloudBackupTaskHistory>;
 }
@@ -145,9 +172,38 @@ class PublicationCleanupResult {
   syncStartAccepted: boolean = false;
 }
 
+/** 发布后校验的最终结论：passed 为比对结果；失败时 detail 携带子原因分类。 */
+class PostPublishVerifyOutcome {
+  passed: boolean = false;
+  detail: CloudSyncFailureDetail = CloudSyncFailureDetail.POST_VERIFY_READ_FAILED;
+}
+
+/** 单次发布后校验尝试的结果：retryable 表示是否属于可重试的「读回失败」。 */
+class PostPublishVerifyAttempt {
+  passed: boolean = false;
+  retryable: boolean = true;
+  detail: CloudSyncFailureDetail = CloudSyncFailureDetail.POST_VERIFY_READ_FAILED;
+}
+
 /** 文件名是目录枚举的边界，不接受路径、额外后缀或部分可解析的时间戳。 */
 export function isSafeCloudBackupId(id: string): boolean {
   return /^otp_backup_-?\d+\.enc(?![\s\S])/.test(id) && Number.isSafeInteger(parseBackupTimestamp(id));
+}
+
+/**
+ * 自动备份当日退避判定（纯函数，自身不读时钟）：
+ * 1) 今天已成功备份（现有规则）→ false；
+ * 2) 今天已有写入链失败的自动尝试（新规则）→ false；
+ * 3) 否则允许尝试 → true。
+ * lastSuccessTs / lastFailedAttemptTs 来自持久化偏好的 unix 毫秒字符串解析值，
+ * 0 表示无记录；nowTs 由调用方取一次（生产墙钟/测试注入），保证同一次判定口径一致。
+ * 日历日比较复用 SyncTimeHelper.isSameLocalDay：按本地年/月/日字段，
+ * 任一入参 <= 0 视为不同日（isToday 委托同一实现，两处口径天然一致）。
+ */
+export function shouldAutoBackup(lastSuccessTs: number, lastFailedAttemptTs: number, nowTs: number): boolean {
+  if (SyncTimeHelper.isSameLocalDay(lastSuccessTs, nowTs)) return false;
+  if (SyncTimeHelper.isSameLocalDay(lastFailedAttemptTs, nowTs)) return false;
+  return true;
 }
 
 function isFileAbsent(error: Object): boolean {
@@ -160,6 +216,7 @@ export class CloudBackupManager {
   private cloudDir: string = '';
   private testDeps: CloudBackupTestDeps | null = null;
   private readonly productionFs: FsGateway = new FileIoFsGateway();
+  private readonly productionSleeper: CloudBackupSleeper = new TimeoutCloudBackupSleeper();
   private pendingCleanupLease: CloudBackupOperationLease | undefined = undefined;
   private lastFileTimestamp: number = -1;
   private testPublication: MemoryCloudBackupPublicationPort | undefined = undefined;
@@ -208,6 +265,7 @@ export class CloudBackupManager {
   }
 
   private get fsPort(): FsGateway { return this.testDeps?.fs ?? this.productionFs; }
+  private get sleepPort(): CloudBackupSleeper { return this.testDeps?.sleeper ?? this.productionSleeper; }
   private get accountPort(): CloudBackupAccountPort { return this.testDeps?.account ?? new HuaweiAccountAdapter(); }
   private get devicePort(): CloudBackupDevicePort { return this.testDeps?.device ?? new DeviceInfoAdapter(); }
   private get tokenPort(): CloudBackupTokenPort { return this.testDeps?.tokens ?? new TokenStoreAdapter(); }
@@ -428,6 +486,8 @@ export class CloudBackupManager {
       }
       const result = await action(owner, context);
       if (owner.isCleanupPending() || this.cacher?.isCleanupPending?.()) {
+        // 只在原结果对象上改 success/reason，不得重建结果对象：writeChainFailed 等
+        // 既有标记必须保留，否则写入链失败的自动尝试会被当作纯环境阻断、漏掉当日退避。
         result.success = false;
         result.reason = CloudBackupFailureReason.CLEANUP_PENDING;
       }
@@ -476,6 +536,20 @@ export class CloudBackupManager {
   }
 
   /**
+   * 写入链失败统一出口：先落 CLOUD_SYNC_LAST_FAILURE 失败状态键（可带 detail），
+   * 再返回带 writeChainFailed 标记的失败结果——「落键」与「自动备份当日退避标记」
+   * 由同一处产生，不会日后各改各的。发布后的轮换/图标/同步失败与被阻断的尝试
+   * 不经过本方法（writeChainFailed 保持 false，不影响当日自动备份门禁）。
+   */
+  private writeChainFailure(stage: CloudSyncFailureStage, reason: CloudBackupFailureReason,
+    detail?: CloudSyncFailureDetail): CloudBackupActionResult {
+    CloudSyncFailureState.record(stage, reason, detail);
+    const failed = cloudBackupFailure(reason);
+    failed.writeChainFailed = true;
+    return failed;
+  }
+
+  /**
    * 单次备份尝试的完整管线。写入链路错误零容忍：失败出口都先落
    * CLOUD_SYNC_LAST_FAILURE 失败状态键（详情页持久展示），再返回整体失败。
    * 例外：管线开工前的环境阻断（cacher cleanup-pending 早退）与被门禁/登录态
@@ -493,8 +567,7 @@ export class CloudBackupManager {
     CloudBackupDiagnostics.mark(context, DiagnosticStage.DEVICE_INFO, DiagnosticResult.OK,
       { identityAvailable: deviceId.length > 0, nameAvailable: deviceName.length > 0 });
     if (!deviceId) {
-      CloudSyncFailureState.record(CloudSyncFailureStage.DEVICE_INFO, CloudBackupFailureReason.IDENTITY_UNAVAILABLE);
-      return cloudBackupFailure(CloudBackupFailureReason.IDENTITY_UNAVAILABLE);
+      return this.writeChainFailure(CloudSyncFailureStage.DEVICE_INFO, CloudBackupFailureReason.IDENTITY_UNAVAILABLE);
     }
     // 令牌/分组快照读取失败同样是备份失败，不向用户抛未处理异常。
     const payload = new CloudBackupPayload();
@@ -514,8 +587,7 @@ export class CloudBackupManager {
         payload.packMeta.push(meta);
       }
     } catch (_) {
-      CloudSyncFailureState.record(CloudSyncFailureStage.SNAPSHOT, CloudBackupFailureReason.READ_FAILED);
-      return cloudBackupFailure(CloudBackupFailureReason.READ_FAILED);
+      return this.writeChainFailure(CloudSyncFailureStage.SNAPSHOT, CloudBackupFailureReason.READ_FAILED);
     }
     const now = Math.max(Date.now(), this.lastFileTimestamp + 1);
     this.lastFileTimestamp = now;
@@ -526,8 +598,7 @@ export class CloudBackupManager {
       CloudBackupDiagnostics.mark(context, DiagnosticStage.ENCRYPT_END, DiagnosticResult.OK);
     } catch (_) {
       CloudBackupDiagnostics.mark(context, DiagnosticStage.ENCRYPT_END, DiagnosticResult.FAIL);
-      CloudSyncFailureState.record(CloudSyncFailureStage.ENCRYPT, CloudBackupFailureReason.FORMAT_INVALID);
-      return cloudBackupFailure(CloudBackupFailureReason.FORMAT_INVALID);
+      return this.writeChainFailure(CloudSyncFailureStage.ENCRYPT, CloudBackupFailureReason.FORMAT_INVALID);
     }
     const fileName = `${BACKUP_FILE_PREFIX}${now}${BACKUP_FILE_EXT}`;
     let tempPath = `${this.cloudDir}/.otp_backup_pending_${now}.tmp`;
@@ -578,8 +649,7 @@ export class CloudBackupManager {
       }
       this.publicationUnavailable = !guard.isAvailable();
       this.publicationPending = guard.hasRejectedCleanup();
-      CloudSyncFailureState.record(this.backupFailureStageOfPhase(phase), CloudBackupFailureReason.WRITE_FAILED);
-      const failed = cloudBackupFailure(CloudBackupFailureReason.WRITE_FAILED);
+      const failed = this.writeChainFailure(this.backupFailureStageOfPhase(phase), CloudBackupFailureReason.WRITE_FAILED);
       failed.partialFailure = published || preserveSource;
       return failed;
     } finally {
@@ -595,8 +665,10 @@ export class CloudBackupManager {
       if (!published && !preserveSource && staged !== undefined) await staged.recover(context);
     }
     // 发布后一致性校验（守护核心）：以发起备份时的快照（令牌数量 + 写入 header 的
-    // deviceId）对正式文件重读比对；不动摇既有的暂存回读，也不新增抢闸。
-    if (!await this.verifyPublishedBackup(fileName, snapshotCount, deviceId, context)) {
+    // deviceId）对正式文件重读比对；读回失败按 POST_VERIFY_MAX_ATTEMPTS /
+    // POST_VERIFY_RETRY_DELAYS_MS 有界重试，干净不一致不重试；不动摇既有的暂存回读，也不新增抢闸。
+    const postVerify = await this.verifyPublishedBackup(fileName, snapshotCount, deviceId, context);
+    if (!postVerify.passed) {
       // Rejection proof is durable before unlink. Failure leaves the candidate isolated, never auto-deleted.
       let cleanup = new PublicationCleanupResult();
       cleanup.drained = false;
@@ -606,8 +678,8 @@ export class CloudBackupManager {
         if (cleanup.syncStartAccepted && staged !== undefined) await staged.acknowledgeSync(context);
       } catch (_) { this.publicationUnavailable = true; }
       this.publicationPending = guard.hasRejectedCleanup();
-      CloudSyncFailureState.record(CloudSyncFailureStage.POST_PUBLISH_VERIFY, CloudBackupFailureReason.POST_VERIFY_FAILED);
-      const failed = cloudBackupFailure(CloudBackupFailureReason.POST_VERIFY_FAILED);
+      const failed = this.writeChainFailure(CloudSyncFailureStage.POST_PUBLISH_VERIFY,
+        CloudBackupFailureReason.POST_VERIFY_FAILED, postVerify.detail);
       failed.syncStartAccepted = cleanup.syncStartAccepted;
       failed.partialFailure = !cleanup.drained || cleanupFailed;
       return failed;
@@ -618,8 +690,7 @@ export class CloudBackupManager {
       this.publicationPending = guard.hasRejectedCleanup();
     } catch (_) {
       this.publicationUnavailable = true;
-      CloudSyncFailureState.record(CloudSyncFailureStage.PUBLISH, CloudBackupFailureReason.WRITE_FAILED);
-      const failed = cloudBackupFailure(CloudBackupFailureReason.WRITE_FAILED);
+      const failed = this.writeChainFailure(CloudSyncFailureStage.PUBLISH, CloudBackupFailureReason.WRITE_FAILED);
       failed.partialFailure = true;
       return failed;
     }
@@ -666,35 +737,83 @@ export class CloudBackupManager {
   }
 
   /**
-   * 发布后快速一致性校验：重读正式文件并只解析 header 的令牌数量与设备标识，
-   * 与发起备份时的快照比对。不解密正文、不展开令牌列表。
-   * 重读抛错、文件缺失、header 非法三种情况都收敛为校验失败，不向用户抛未处理异常。
+   * 发布后快速一致性校验（有界重读）：重读正式文件并只解析 header 的令牌数量与
+   * 设备标识，与发起备份时的快照比对。不解密正文、不展开令牌列表。
+   * 「读回失败」（重读抛错/文件缺失/读回为空/header 非法/解码不可用）按
+   * POST_VERIFY_MAX_ATTEMPTS 有界重试，重试间隔取 POST_VERIFY_RETRY_DELAYS_MS；
+   * header 合法但数量/设备不一致属干净不一致，立即判负不重试。
+   * 最终失败仍收敛为校验失败（调用方照旧隔离/删除/记失败键），不向用户抛未处理异常。
+   * 每次尝试都按既有阶段/字段打点；首发成功零额外读、零等待。
    */
   private async verifyPublishedBackup(fileName: string, expectedCount: number, expectedDeviceId: string,
-    context: DiagnosticContext): Promise<boolean> {
+    context: DiagnosticContext): Promise<PostPublishVerifyOutcome> {
+    const outcome = new PostPublishVerifyOutcome();
+    for (let attempt = 1; attempt <= POST_VERIFY_MAX_ATTEMPTS; attempt++) {
+      if (attempt > 1) {
+        await this.sleepPort.sleep(POST_VERIFY_RETRY_DELAYS_MS[attempt - 2]);
+      }
+      const single = await this.readPublishedBackupOnce(fileName, expectedCount, expectedDeviceId, context);
+      if (single.passed) {
+        outcome.passed = true;
+        return outcome;
+      }
+      outcome.detail = single.detail;
+      if (!single.retryable) break;
+    }
+    return outcome;
+  }
+
+  /** 单次发布后校验尝试：只记比对结论，不输出数量、文件名或路径。 */
+  private async readPublishedBackupOnce(fileName: string, expectedCount: number, expectedDeviceId: string,
+    context: DiagnosticContext): Promise<PostPublishVerifyAttempt> {
+    const attempt = new PostPublishVerifyAttempt();
+    let content: string;
     try {
-      const content = await this.fsPort.readTextFile(`${this.cloudDir}/${fileName}`, context);
+      content = await this.fsPort.readTextFile(`${this.cloudDir}/${fileName}`, context);
+    } catch (_) {
+      // 重读抛错/文件缺失：IO 类读回失败，允许有界重试。
+      CloudBackupDiagnostics.mark(context, DiagnosticStage.POST_PUBLISH_VERIFY, DiagnosticResult.FAIL,
+        { reason: DiagnosticReason.IO_ERROR });
+      attempt.detail = CloudSyncFailureDetail.POST_VERIFY_READ_FAILED;
+      return attempt;
+    }
+    // 读后先判空：读回为空从 header 非法（code 1）中单列；诊断 reason 保持既有分类不变。
+    if (content.length === 0) {
+      CloudBackupDiagnostics.mark(context, DiagnosticStage.POST_PUBLISH_VERIFY, DiagnosticResult.FAIL,
+        { reason: DiagnosticReason.INVALID_FORMAT });
+      attempt.detail = CloudSyncFailureDetail.POST_VERIFY_EMPTY;
+      return attempt;
+    }
+    try {
       const header = this.crypto.parseTokenHeader(content, context);
       if (header.tokenCount !== expectedCount ||
         normalizeCloudBackupDeviceId(header.deviceId) !== expectedDeviceId) {
-        // 只记比对结论，不输出数量、文件名或路径。
         CloudBackupDiagnostics.mark(context, DiagnosticStage.POST_PUBLISH_VERIFY, DiagnosticResult.FAIL,
           { reason: DiagnosticReason.MISMATCH, headerParsed: true });
-        return false;
+        attempt.detail = CloudSyncFailureDetail.POST_VERIFY_MISMATCH;
+        attempt.retryable = false;
+        return attempt;
       }
-      CloudBackupDiagnostics.mark(context, DiagnosticStage.POST_PUBLISH_VERIFY, DiagnosticResult.OK,
-        { headerParsed: true });
-      return true;
     } catch (error) {
-      // code 1/2 为可信格式/完整性失败；code 3（Base64/JSON 解码不可用）归解密类，其余读取异常归 IO。
+      // code 1（历史上 code 2 属解密/完整性路径，不经过此处）为可信 header 格式失败；
+      // code 3（Base64/JSON 解码不可用）归解密类。parseTokenHeader 只抛 CloudBackupTokenError
+      // （code 1/3），非 TokenError 分支是防御性的、当前不可达；该分支恢复改动前的既有
+      // IO_ERROR 口径并与 POST_VERIFY_READ_FAILED 配对。三者均属可重试的读回失败。
       const tokenError = error instanceof CloudBackupTokenError ? error.code : 0;
-      const invalid = tokenError === 1 || tokenError === 2;
       const undecodable = tokenError === 3;
+      const unknownOrigin = tokenError === 0;
       CloudBackupDiagnostics.mark(context, DiagnosticStage.POST_PUBLISH_VERIFY, DiagnosticResult.FAIL,
-        { reason: invalid ? DiagnosticReason.INVALID_FORMAT :
-          undecodable ? DiagnosticReason.DECRYPT_FAILED : DiagnosticReason.IO_ERROR });
-      return false;
+        { reason: unknownOrigin ? DiagnosticReason.IO_ERROR :
+          undecodable ? DiagnosticReason.DECRYPT_FAILED : DiagnosticReason.INVALID_FORMAT });
+      attempt.detail = unknownOrigin ? CloudSyncFailureDetail.POST_VERIFY_READ_FAILED :
+        undecodable ? CloudSyncFailureDetail.POST_VERIFY_DECODE_UNAVAILABLE :
+        CloudSyncFailureDetail.POST_VERIFY_INVALID_HEADER;
+      return attempt;
     }
+    CloudBackupDiagnostics.mark(context, DiagnosticStage.POST_PUBLISH_VERIFY, DiagnosticResult.OK,
+      { headerParsed: true });
+    attempt.passed = true;
+    return attempt;
   }
 
   async restoreFromCloud(): Promise<boolean> {
@@ -934,6 +1053,8 @@ export class CloudBackupManager {
         result.success = result.localComplete && result.syncStartAccepted && !result.partialFailure;
         if (result.success && scope !== DiagnosticScope.SAME_NAME) {
           AppPreference.setPreference(PREF_KEYS.CLOUD_SYNC_LAST_TIME, '0');
+          // 用户清空云备份后，期望下一次冷启动能重新自动备份：同步清除当日退避键。
+          AppPreference.setPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT, '0');
         }
         if (!result.success && deletedAny) result.partialFailure = true;
         return result;
@@ -1278,11 +1399,32 @@ export class CloudBackupManager {
       { errorDomain: DiagnosticErrorDomain.FS, code: code, reason: DiagnosticReason.IO_ERROR });
   }
 
+  /** 自动备份门禁的时钟端口：测试注入固定值；生产读系统墙钟。仅此处消费。 */
+  private autoBackupNow(): number {
+    const injected = this.testDeps?.now;
+    return injected !== undefined ? injected() : Date.now();
+  }
+
+  /**
+   * 冷启动自动备份门禁：开关开启且已登录时，当天尚未成功备份且今天没有过
+   * 写入链失败的自动尝试，才发起 backupToCloudResult。写入链失败把尝试开始
+   * 时刻写入 CLOUD_AUTO_BACKUP_FAILED_AT（当日剩余时间不再自动重试，避免反复
+   * 「创建→隔离→删除→同步」空转并刷新失败横幅）；发布后的轮换/图标/同步失败
+   * 不落此键，保持每次冷启动重试的既有行为。手动备份不经过本方法，不受影响。
+   */
   async checkAndAutoBackup(): Promise<void> {
     if (!AppPreference.getPreference(PREF_KEYS.APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE) || !this.accountPort.isUserLogin()) return;
     const last = SyncTimeHelper.parseStoredTimestamp(AppPreference.getPreference(PREF_KEYS.CLOUD_SYNC_LAST_TIME) as string);
-    if (last > 0 && SyncTimeHelper.isToday(last)) return;
-    await this.backupToCloudResult();
+    const lastFailedAttempt = SyncTimeHelper.parseStoredTimestamp(
+      AppPreference.getPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT) as string);
+    // 在发起尝试之前取一次 now：判定与落键使用同一时刻口径。
+    const now = this.autoBackupNow();
+    if (!shouldAutoBackup(last, lastFailedAttempt, now)) return;
+    const result = await this.backupToCloudResult();
+    if (result.writeChainFailed) {
+      // 记尝试开始时刻而非失败时刻：23:59 开始、次日 00:01 才失败的尝试按前一天计，新的一天允许再试。
+      AppPreference.setPreference(PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT, `${now}`);
+    }
   }
 
   get maxBackupCount(): number { return MAX_BACKUP_COUNT; }

@@ -234,8 +234,9 @@
 
 - 时机：`staged.publish`/`publishFile` 成功之后、`syncToCloud` 之前；在既有备份操作租约内执行，不新增抢闸。
 - 基准：**发起备份时的快照**（构造 payload 时 `TokenStore` 令牌数量 + 写入 header 的同一 deviceId 来源）。不取校验时刻实时值，备份期间用户增删令牌的合法竞态不会被误判为校验失败。
-- 方式：普通 `readTextFile(正式文件)` + `parseTokenHeader`，只比较 header 的 tokenCount 与 deviceId；不解密正文、不展开令牌列表。
-- 失败收敛：重读抛错、文件缺失、header 非法（code 1/2）三种情况均判校验失败；先保留持久隔离凭据，再 `deleteBackupFile`（ENOENT 宽容）并提交同步传播删除，整体失败（`POST_VERIFY_FAILED`），不更新最近成功备份时间。删除失败或同步提交失败不能撤销隔离，历史不得重新显示为 VALID 或允许恢复。文案只称“校验未通过，备份不可用”，不无条件宣称已清理。当前校验调用点只传阶段/结果/reason（IO_ERROR / INVALID_FORMAT / MISMATCH）与 `headerParsed` 布尔；FS 类白名单同时允许固定 I/O mode 与 `contentNonEmpty` 技术布尔，但该调用点不传。无数量、文件名、路径或原始异常出口。
+- 方式：普通 `readTextFile(正式文件)` + `parseTokenHeader`，只比较 header 的 tokenCount 与 deviceId；不解密正文、不展开令牌列表。读回内容为空在读 header 之前单列（诊断 reason 仍归 INVALID_FORMAT，失败键子原因单列 EMPTY）。
+- 有界重读（2026-12-13 加固，背景与验证见第 18 节）：「读回失败」——重读抛错/文件缺失（IO）、读回为空、header 非法（code 1；code 2 属解密/完整性路径，不经过发布后校验）、解码不可用（code 3）——按 `POST_VERIFY_MAX_ATTEMPTS = 1 + POST_VERIFY_RETRY_DELAYS_MS.length`（首发 + 每个间隔一次重试，当前共 3 次尝试）有界重试，两次重试前分别等待 300ms、900ms（`POST_VERIFY_RETRY_DELAYS_MS`；等待经由可注入 `CloudBackupSleeper` 端口，生产缺省为真实 setTimeout）。header 合法但数量/设备不一致属干净不一致，立即判负、不重试、不等待。首发成功零额外读、零等待。每次尝试均按既有阶段与字段打点，同一操作内可能出现 FAIL→OK 的事件序列：完全相同指纹的重复 FAIL 按既有指纹去重合并为一条，仅当失败类别变化（如 IO 后转为格式类）时才出现多条 FAIL。
+- 失败收敛（有界重读穷尽或干净不一致后，与原单次校验一致）：先保留持久隔离凭据，再 `deleteBackupFile`（ENOENT 宽容）并提交同步传播删除，整体失败（`POST_VERIFY_FAILED`，失败键按阶段携带子原因 detail，见下），不更新最近成功备份时间。删除失败或同步提交失败不能撤销隔离，历史不得重新显示为 VALID 或允许恢复。文案只称“校验未通过，备份不可用”，不无条件宣称已清理。当前校验调用点只传阶段/结果/reason（IO_ERROR / INVALID_FORMAT / MISMATCH / DECRYPT_FAILED）与 `headerParsed` 布尔；FS 类白名单同时允许固定 I/O mode 与 `contentNonEmpty` 技术布尔，但该调用点不传。无数量、文件名、路径或原始异常出口。
 
 ### 正式文件持久隔离（PUBLICATION_GUARD / PUBLICATION_CLEANUP）
 
@@ -248,9 +249,10 @@
 
 ### 失败状态持久化（CLOUD_SYNC_LAST_FAILURE）
 
-- 键 `app_cloud_sync_last_failure`，固定结构 JSON `{ failedAt, stage, reason }`，字段全部为枚举/时间戳；不落文件名、数量、错误文本。由 `CloudSyncFailureState` 统一读写，结构非法一律按无记录处理。
+- 键 `app_cloud_sync_last_failure`，固定结构 JSON `{ failedAt, stage, reason[, detail] }`，字段全部为枚举/时间戳；不落文件名、数量、错误文本。由 `CloudSyncFailureState` 统一读写，结构非法一律按无记录处理。`detail` 为可选子原因枚举（2026-12-13 新增，当前仅 POST_PUBLISH_VERIFY 阶段产生：POST_VERIFY_READ_FAILED / POST_VERIFY_EMPTY / POST_VERIFY_INVALID_HEADER / POST_VERIFY_DECODE_UNAVAILABLE / POST_VERIFY_MISMATCH）；`record(stage, reason, detail?)` 只在 detail 位于白名单且与阶段配对时写入，非法或不配对的 detail 照常落记录、只省略 detail；不携带 detail 的 JSON 与旧格式字节级相同。
+- 兼容规则：旧 JSON（无 detail 键）仍有效；`read()` 重建干净实例，detail 脏数据（未知枚举、与 stage 不配对、null）只让 detail 视为缺失，不让失败记录本身失效；旧版本应用读取带 detail 的新 JSON 时忽略未知键（旧 `isValidFailure` 只校验 failedAt/stage/reason），失败横幅保留阶段/原因两行、只是没有详情行。
 - 记录规则：备份尝试进入管线后的任何非成功收口都记录（身份/快照读取/加密/写入/暂存校验/发布/发布后校验/轮换/图标/同步）；被门禁、登录态或忙碌阻断的尝试，以及管线开工前缓存清理未排空的环境阻断，不写也不清（避免用环境状态覆盖既有真实失败记录）。备份整体成功时清除；重启后仍可见（AppPreference 持久化）。
-- 展示：`ShowCloudSyncDetailsPage` 备份状态卡内“最近一次备份”失败行（阶段+原因文案+“备份失败，请反馈开发者”+反馈入口）。行采用内联响应式绑定——@Builder 按值传参不随状态刷新（第 15 节教训）。详情面板私栈注册反馈目标，反馈自身网页内栈独立，网页自身返回控件回退反馈首页，外层明确返回控件回到备份详情，避免推入无目标或同一栈双绑定。
+- 展示：`ShowCloudSyncDetailsPage` 备份状态卡内“最近一次备份”失败行（阶段+原因文案+“备份失败，请反馈开发者”+反馈入口），以及「校验详情」行（仅发布后校验失败且携带与阶段配对的 detail 时渲染，四语言 `cloud_backup_failure_detail_*` 键）。行采用内联响应式绑定——@Builder 按值传参不随状态刷新（第 15 节教训）。详情面板私栈注册反馈目标，反馈自身网页内栈独立，网页自身返回控件回退反馈首页，外层明确返回控件回到备份详情，避免推入无目标或同一栈双绑定。升级前产生的旧失败记录没有 detail：升级后不会出现「校验详情」行，需升级后再发生一次失败才会携带——排查时应请用户升级后复现。
 
 ### 轮换归属规则（规格化，行为不变）
 
@@ -355,3 +357,79 @@
 - `aa force-stop` 是进程终止，不是断电。commit 写入后返回不等于多文件远端事务；本轮只验证上述六个准确窗口，不宣称每次旧代 unlink 前后均已逐一强停。
 - 注入 metadata/unlink/rmdir 与 post-fsync 异常验证生产失败控制流，不等于触发真实内核 fsync／磁盘满故障。主动移除合成源模拟丢失不是实际触发系统存储压力回收。
 - 直接 publication 快照／解压及原范围清理验证不涉及真实高层恢复落库、水位、自动账号门禁、UI 文案或部分恢复反馈。新 generation 高层 UI／恢复往返、真实系统临时回收、其他文件的原生解压资源上限与双设备传播仍待独立专用测试环境；不操作用户备份来填满验收勾选。
+
+## 18. 发布后校验瞬态读回有界重试与失败子原因（2026-12-13，无真机阶段）
+
+### 现象与假设
+
+- 1.3.x 内测用户反馈：自动备份失效、手动备份成功；详情页横幅为持久化失败键 `stage=POST_PUBLISH_VERIFY / reason=POST_VERIFY_FAILED`（发布后一致性校验 fail-closed 收敛：隔离→删除→同步→记失败键）。
+- 同一次运行里暂存回读（STAGED_VERIFY）是通过的，失败只发生在备份文件 rename 进 `cloudFileDir` 根目录之后的正式文件重读。
+- 排查假设：冷启动场景下刚 rename 进云目录根的文件重读出现瞬态异常。**该假设未经真机验证**（当前无设备）：未复现、未取得具体 SDK 错误码。本节改动只在不改变 fail-closed 收敛语义的前提下对「读回失败」增加有界容忍，不宣称已证实根因；若真机后续证明失败为持续性（如文件系统级别不可读），有界重试只推迟判负（最多约 1.2 秒），不改变最终收敛。
+
+### 改动点
+
+- `CloudBackupManager.ets`：发布后校验从单次读回改为有界重读（`POST_VERIFY_MAX_ATTEMPTS = 1 + POST_VERIFY_RETRY_DELAYS_MS.length`，首发 + 每个间隔一次重试，间隔 `POST_VERIFY_RETRY_DELAYS_MS = [300, 900]`）；等待经由可注入 `CloudBackupSleeper` / `TimeoutCloudBackupSleeper` 端口（`CloudBackupTestDeps.sleeper`，缺省真实 setTimeout）；单次尝试收进 `readPublishedBackupOnce`，`verifyPublishedBackup` 返回 `PostPublishVerifyOutcome`。只重试读回失败（重读抛错/文件缺失、读回为空、header 非法 code 1、解码不可用 code 3；非 `CloudBackupTokenError` 的防御分支归 IO_ERROR 与读失败 detail 配对）；header 合法但数量/设备不一致属干净不一致，立即判负不重试；每次尝试按既有阶段与字段打点；最终失败后的隔离/删除/同步/落键行为不变。
+- `CloudSyncLastFailure.ets`：新增 `CloudSyncFailureDetail` 枚举（POST_VERIFY_READ_FAILED / POST_VERIFY_EMPTY / POST_VERIFY_INVALID_HEADER / POST_VERIFY_DECODE_UNAVAILABLE / POST_VERIFY_MISMATCH）；`CloudSyncLastFailure.detail?`；`record(stage, reason, detail?)`（非法/不配对 detail 只省略、不丢记录）；`read()` 重建干净实例并容忍脏 detail（兼容规则见第 16 节）。
+- `ShowCloudSyncDetailsPage.ets`：失败横幅新增「校验详情」行，仅发布后校验失败且 detail 与阶段配对时渲染，内联响应式绑定。
+- 资源：base/en_US/zh_CN/zh_TW 四语言 `string.json` 各新增 6 个 `cloud_backup_failure_detail_*` 键。
+- 测试：LocalUnit 新增 11 例（发布后校验重试/间隔/零开销/持续失败/干净不一致 6 例，失败键 detail 读写/脏数据/视图白名单 5 例）；Node 恢复链回归新增 2 例（瞬态重试成功与持续失败预算）。
+
+### 诊断消费者核对（只读核对，未改实现）
+
+- 详细模式与采集链路没有任何「同一操作出现过 FAIL 即视为操作失败」的消费者：`CloudBackupDiagnosticRecorder.mark` 是追加式事件流，终态由 `BACKUP_END` 事件表达；重试后成功的操作在同一操作号下同时保留 `POST_PUBLISH_VERIFY FAIL` 与后续 `POST_PUBLISH_VERIFY OK`、`BACKUP_END OK`（诊断专项测试断言两条不同指纹 FAIL + 一条 OK 共存，`scripts/cloud-backup-diagnostics.test.mjs` 「post-publish verify stage carries only reviewed fields…」用例；恢复链 Node 回归同样断言同一成功操作内 FAIL 与 OK 并存）。注意：详细模式同一操作内完全相同指纹的重复 FAIL 按既有指纹去重合并为一条（CloudBackupDiagnostics.ets 的 fingerprint 去重），因此两次同因失败实际呈现为 FAIL→OK 而非 FAIL→FAIL→OK；仅当失败类别变化（如 IO_ERROR 后转为 INVALID_FORMAT）时才会出现多条 FAIL。
+- 采集脚本 `scripts/collect-cloud-backup-diagnostics.mjs` 的 `DiagnosticCollector` 只做行白名单校验、去重与预算控制（事件数/操作数/字节上限），报告为事件清单加 STATUS/DISCARD 行，不产生操作成败判定；仓库内其他脚本对 `FAIL` 的引用均为测试断言，无成败推断逻辑。
+- 默认摘要模式的已知副作用：诊断关闭/过期时 `mark` 落入限频摘要通道，摘要只记录失败类事件（FAIL/BLOCKED/CANCELLED）。因此一次「重试后成功」的备份会在默认模式下产出 `kind=BACKUP stage=POST_PUBLISH_VERIFY result=FAIL`（reason 按失败类别）摘要行，每类每分钟至多一次、每会话（10 分钟）至多 32 条。这是可接受的既有通道语义——摘要行表达「出现过失败信号」而非操作终态；改动前 POST_PUBLISH_VERIFY 摘要行与整体失败一一对应，改动后不再如此，排查时须结合同操作的 `BACKUP_END` 详细事件或失败状态键确认终态。
+- 降级兼容核对：3d38351 旧版 `CloudSyncFailureState.read()` 为 `JSON.parse` 后仅以 `isValidFailure` 校验 `failedAt/stage/reason`（旧文件 isValidFailure 与 read 的实现），不检查未知键——带 detail 的新 JSON 在旧版上仍判有效，详情页保留阶段/原因两行、只是没有「校验详情」行；新版读旧 JSON（无 detail）与脏 detail 的容忍由 LocalUnit 用例锁定。
+
+### 已执行的验证（本机，2026-12-13）
+
+- LocalUnit：`Tests run: 760, Failure: 0, Error: 0, Pass: 760, Ignore: 0`（工作区改动前基线 749/749 + 新增 11 例），已核对结果文件更新时间为本次运行生成，不以 hvigor 退出码替代断言结果。
+- 覆盖率门禁 `node scripts/check-coverage.mjs`：逻辑层行 77.17%（7018/9094）、分支 71.11%（2053/2887），高于已提交基线 75.1%/70.28%，未回退。
+- Node 全量 `npm test`：447/447 通过；`node scripts/check-cloud-backup-diagnostic-privacy.mjs` 与 `node scripts/check-string-keys.mjs` 均通过。
+
+### 未执行（无设备，留待真机）
+
+- 真实 `cloudFileDir` 上的发布后重读：瞬态异常假设未复现也未排除；300/900ms 间隔对实际成功率是否有改善无实测数据。
+- 用户反馈的冷启动场景（自动备份链路 写入→发布→校验）未复现与回归。
+- 详情页「校验详情」行的真机显示（内联响应式绑定刷新、四语言文案、深浅色）未验收。
+- 未执行安装/覆盖安装；工作区既有的 `common/BuildProfile.ets`、`uikit/BuildProfile.ets` 未提交内容未被触碰。
+
+## 19. 自动备份写入链失败当日退避（2026-12-13，无真机阶段）
+
+### 动机
+
+第 18 节记录的失败形态（发布后校验 fail-closed）下，`checkAndAutoBackup` 的既有规则是「`CLOUD_SYNC_LAST_TIME` 不是今天才备份」，而写入链失败不更新该时间——当天每次冷启动都会再自动备份一次：创建备份 → 隔离 → 删除 → 同步传播删除，反复空转并持续刷新失败横幅。本节把自动备份在写入链失败后收敛为「当天不再自动重试」；手动备份完全不受影响。
+
+### 规则
+
+- 新键 `app_cloud_auto_backup_failed_at`（`PREF_KEYS.CLOUD_AUTO_BACKUP_FAILED_AT`，unix 毫秒字符串，默认 `'0'`），记录最近一次「写入链失败」的自动备份尝试开始时刻。
+- 判定收敛在纯函数 `shouldAutoBackup(lastSuccessTs, lastFailedAttemptTs, nowTs)`（`CloudBackupManager.ets` 导出，自身不读时钟）：今天已成功备份 → false；今天已有写入链失败的自动尝试 → false；否则 true。日历日比较按本地年/月/日字段，实现为 `SyncTimeHelper.isSameLocalDay`（`isToday` 委托同一实现，行为不变）；非正时间戳永不视为「今天」。
+- 写入链失败定义：失败状态键落在 `DEVICE_INFO / SNAPSHOT / ENCRYPT / WRITE / STAGED_VERIFY / PUBLISH / POST_PUBLISH_VERIFY`——即 `performBackupToCloud` 的前六个失败出口（设备身份不可用、快照读取失败、加密失败、写入/暂存校验/发布的 IO 或格式失败、`guard.verified` 释放失败、发布后校验未通过）。六个出口收敛到私有 `writeChainFailure(stage, reason, detail?)`：落失败键与置 `CloudBackupActionResult.writeChainFailed` 由同一处产生，不会日后各改各的。
+- 不算写入链失败（标记保持 false，不影响当日门禁）：被门禁/未登录/未就绪/清理未排空阻断的尝试（它们本来就不落失败键，绝不能把环境阻断压成当日退避）；`ROTATE / ICON / SYNC`（备份文件已发布并通过校验，保持每次冷启动重试的现有行为）；`runAction` 兜底 catch 的 UNKNOWN（不落失败键）。
+- 不以 `reason` 反推分类：`CLEANUP_PENDING` 在「管线开工前阻断」与「轮换阶段失败」之间复用，结果标记只由写入链出口置真。
+- 落键值是尝试开始时刻（`checkAndAutoBackup` 在发起尝试前取一次 `now`，判定与落键同口径）：23:59 开始、次日 00:01 才失败的尝试按前一天计，新的一天允许再试。
+- 手动 `backupToCloudResult` 不经过该门禁，从不写此键；手动成功后当天已有备份，由既有「今日已备份」规则自然跳过。无 UI 改动。
+- 时钟：生产读系统墙钟；测试可经 `CloudBackupTestDeps.now` 注入（仅 `checkAndAutoBackup` 消费）。新增用例全部使用显式注入时刻构造日期边界，不依赖 LocalUnit 桩时钟或真实墙钟，也不为其建立对齐断言；日期关系全部由显式时间戳表达。
+
+### 生命周期重置
+
+与 `CLOUD_SYNC_LAST_TIME` 的重置同条件同步清成 `'0'`（用户清空备份或重新登录后，期望下一次冷启动能重新自动备份）：
+
+1. `CloudBackupManager` 清空云备份成功且范围非 `SAME_NAME`（与 `LAST_TIME` 重置在同一分支）；
+2. `Index.ets` 分布式账号登出广播处理；
+3. `SheetCoordinator.ets` 登出确认。
+
+全仓 grep 确认 `CLOUD_SYNC_LAST_TIME` 的写 `'0'` 点仅此三处（详情页只读该键），无遗漏。
+
+### 已执行的验证（本机，2026-12-13）
+
+- LocalUnit：`Tests run: 767, Failure: 0, Error: 0, Pass: 767, Ignore: 0`（提交点 760 + 新增 7：`SyncTimeHelper.isSameLocalDay` 直接单测 1 例、退避纯函数规则 1 例、经生产 `checkAndAutoBackup` 的写入链退避/阻断不落键/发布后失败仍重试/手动不落键 4 例、清空重置与 `SAME_NAME` 保留 1 例），已核对结果文件更新时间为本次运行生成。
+- Node 全量 `npm test`：451/451 通过（提交点 447 + 新增 2 条确定性用例「写入链失败当日跳过、次日恢复」与「发布后失败仍重试、手动不落键」；夹具改为加载真实 `SyncTimeHelper.ets`，`parseStoredTimestamp`/`isSameLocalDay` 均为生产实现；全量计数含既有机制——`cloud-backup-restore.test.mjs` 被 `cloud-backup-publication-guard.test.mjs` 导入后其用例在该进程重复注册执行一次，故 +2 条用例在全量计数中显示为 +4；guard 套件单跑 103/103）。
+- 覆盖率门禁：逻辑层行 77.21%（7034/9110）、分支 71.19%（2061/2895），高于已提交基线 75.1%/70.28%，未回退；诊断隐私门禁与资源键检查通过。
+- 变异验证：将 `shouldAutoBackup` 的当日失败规则临时改为恒不生效后重跑，LocalUnit 恰好 2 条新用例变红（`should_auto_backup_pure_rules_with_explicit_timestamps`、`auto_backup_write_chain_failure_backs_off_for_rest_of_day`），其余 765 条不受影响；Node 恰好 `auto backup write-chain failure backs off for the rest of the local day` 变红。还原后与变异前副本 `cmp` 字节一致。
+- 评审修正与最终数字：三路独立只读评审结论均为无 P1/P2；已采纳的修正包括——发布后校验解析阶段非 `CloudBackupTokenError` 的防御分支恢复 IO_ERROR/读失败 detail 配对、重试次数常量改为由间隔数组派生（单一来源）、`runAction` 清理改写分支补「不得重建结果对象」注释、两处登出注释补全云同步开关前提、zh_TW「檔案標頭」与四语言「解码不可用」文案、新增「今日已成功跳过」端到端用例（ArkTS+Node）、登出清键源码级回归守卫、垃圾 header 与解码不可用两种子原因的读回失败用例、写入链七个阶段出口（设备身份/快照/加密/写入/暂存校验/发布/发布后校验）的 `writeChainFailed` 表驱动用例（每行同时断言失败键 stage，另含发布后同步失败为 false 的对照）及本节表述修订。最终实测：LocalUnit `Tests run: 770, Failure: 0, Error: 0, Pass: 770, Ignore: 0`；Node 全量 457/457；逻辑层行 77.33%（7047/9113）、分支 71.44%（2071/2899）。
+
+### 未执行（无设备，留待真机）
+
+- 冷启动自动备份链路（账号初始化后触发 `checkAndAutoBackup`）未在真机复现或回归；真实墙钟跨午夜边界（23:59 开始、00:01 失败按前一天计）未实测。
+- 登出/清空备份后新键在真机上的持久化与下一次冷启动行为未验证。

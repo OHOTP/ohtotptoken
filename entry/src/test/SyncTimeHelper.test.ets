@@ -62,5 +62,31 @@ export default function syncTimeHelperTest() {
       expect(SyncTimeHelper.isToday(0)).assertFalse();
       expect(SyncTimeHelper.isWithinMinutes(0, 5)).assertFalse();
     });
+
+    it('isSameLocalDay_compares_local_calendar_day_with_explicit_timestamps', 0, () => {
+      // 全部使用显式时间戳，不做任何墙钟对齐断言
+      const noon = new Date(2026, 5, 15, 12, 0, 0).getTime();
+      const sameDayEarly = new Date(2026, 5, 15, 0, 5, 0).getTime();
+      const sameDayLate = new Date(2026, 5, 15, 23, 50, 0).getTime();
+      const nextDay = new Date(2026, 5, 16, 12, 0, 0).getTime();
+      // 任一入参为 0 或负 → 不同日
+      expect(SyncTimeHelper.isSameLocalDay(0, 0)).assertFalse();
+      expect(SyncTimeHelper.isSameLocalDay(0, noon)).assertFalse();
+      expect(SyncTimeHelper.isSameLocalDay(noon, 0)).assertFalse();
+      expect(SyncTimeHelper.isSameLocalDay(-1, noon)).assertFalse();
+      expect(SyncTimeHelper.isSameLocalDay(noon, -5)).assertFalse();
+      // 同一天两端（00:05 与 23:50）→ 同一日
+      expect(SyncTimeHelper.isSameLocalDay(sameDayEarly, sameDayLate)).assertTrue();
+      // 相邻两天 → 不同日
+      expect(SyncTimeHelper.isSameLocalDay(noon, nextDay)).assertFalse();
+      // 跨月边界：05-31 23:00 与 06-01 01:00 → 不同日
+      const may31 = new Date(2026, 4, 31, 23, 0, 0).getTime();
+      const jun1 = new Date(2026, 5, 1, 1, 0, 0).getTime();
+      expect(SyncTimeHelper.isSameLocalDay(may31, jun1)).assertFalse();
+      // 跨年边界：2026-12-31 23:00 与 2027-01-01 01:00 → 不同日
+      const dec31 = new Date(2026, 11, 31, 23, 0, 0).getTime();
+      const jan1 = new Date(2027, 0, 1, 1, 0, 0).getTime();
+      expect(SyncTimeHelper.isSameLocalDay(dec31, jan1)).assertFalse();
+    });
   });
 }

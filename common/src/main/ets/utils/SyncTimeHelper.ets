@@ -21,16 +21,25 @@ export class SyncTimeHelper {
     return `${d.getFullYear()}-${padZero(d.getMonth() + 1)}-${padZero(d.getDate())} ${padZero(d.getHours())}:${padZero(d.getMinutes())}`;
   }
 
-  /** 判断时间戳是否为今天 */
-  static isToday(ts: number): boolean {
-    if (ts <= 0) {
+  /**
+   * 判断两个时间戳是否为同一本地日历日（按本地年/月/日字段比较）。
+   * 任一入参 <= 0 视为不同日（与既有非正时间戳处理口径一致）；自身不读时钟。
+   * 云备份自动退避（shouldAutoBackup）与 isToday 共用本实现，避免多份副本漂移。
+   */
+  static isSameLocalDay(ts: number, otherTs: number): boolean {
+    if (ts <= 0 || otherTs <= 0) {
       return false;
     }
-    const d = new Date(ts);
-    const today = new Date();
-    return d.getFullYear() === today.getFullYear() &&
-      d.getMonth() === today.getMonth() &&
-      d.getDate() === today.getDate();
+    const a = new Date(ts);
+    const b = new Date(otherTs);
+    return a.getFullYear() === b.getFullYear() &&
+      a.getMonth() === b.getMonth() &&
+      a.getDate() === b.getDate();
+  }
+
+  /** 判断时间戳是否为今天 */
+  static isToday(ts: number): boolean {
+    return SyncTimeHelper.isSameLocalDay(ts, Date.now());
   }
 
   /** 获取昨天 23:59:59.999 的时间戳，用于清空备份后将 lastSyncTime 设为"已过期" */

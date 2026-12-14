@@ -32,6 +32,8 @@ export class CloudBackupActionResult {
   skippedUnowned: number = 0;
   /** 恢复操作实际合并写入的令牌数（非恢复操作恒为 0） */
   restoredCount: number = 0;
+  /** 本次失败发生在发布前的写入链路（设备信息/快照/加密/写入/暂存校验/发布/发布后校验）；仅由写入链失败出口置真，自动备份据此做当日退避 */
+  writeChainFailed: boolean = false;
 }
 
 export function cloudBackupFailure(reason: CloudBackupFailureReason): CloudBackupActionResult {
