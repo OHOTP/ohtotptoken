@@ -2,7 +2,7 @@ import { ColorSelectDialog } from "../dialogs/ColorSelectDialog";
 import { dialogSystemMaterial, colorHex, hexColor, DeviceInfoHelper } from 'common';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { HdsColorPickerHostModule, HdsColorPickerParams } from './HdsColorPickerTypes';
-import { SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
+import { alignedSymbolFontSize, SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
 
 export class ColorItem {
   name: ResourceStr = '';
@@ -85,7 +85,7 @@ export struct SubItemColor {
         Row({ space: 10 }) {
           if (this.icon != undefined) {
             SymbolGlyph(this.icon)
-              .fontSize(20)
+              .fontSize(alignedSymbolFontSize(this.getUIContext(), 20))
               .fontWeight(FontWeight.Medium)
               .fontColor([$r('app.color.str_main')])
           }
@@ -164,7 +164,7 @@ export struct SubItemColor {
           this.titleBuilder()
           SymbolGlyph($r('sys.symbol.chevron_right'))
             .fontColor([$r('sys.color.font_tertiary')])
-            .fontSize(24)
+            .fontSize(alignedSymbolFontSize(this.getUIContext(), 24))
             .rotate({ angle: this.collapsed ? 0 : 90 })
             .translate(this.collapsed ? {} : { x: -3 })
         }

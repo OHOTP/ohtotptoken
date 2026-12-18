@@ -1,4 +1,4 @@
-import { SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
+import { alignedSymbolFontSize, SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
 
 @Preview
 @ComponentV2
@@ -18,7 +18,7 @@ export struct SubItemToggle {
           Row({ space: 10 }) {
             if (this.icon != undefined) {
               SymbolGlyph(this.icon)
-                .fontSize(20)
+                .fontSize(alignedSymbolFontSize(this.getUIContext(), 20))
                 .fontWeight(FontWeight.Medium)
                 .fontColor([$r('app.color.str_main')])
             }
