@@ -19,7 +19,7 @@ import { AppWindowInfo } from 'common';
 import { throttle, startBrowsableAbility } from 'common';
 import { showSnackBar, SnackBarNotifyType } from 'common';
 import { TokenStore } from 'common';
-import { SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
+import { alignedSymbolFontSize, SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
 
 /** lazy import 的 reader 模块形状（显式接口，避免动态 import 落入 any/unknown）。 */
 interface ZipReaderModule {
@@ -331,7 +331,7 @@ export struct SubItemIconManager {
         Column() {
           Row({ space: 10 }) {
             SymbolGlyph($r('sys.symbol.plus_square_on_square'))
-              .fontSize(20)
+              .fontSize(alignedSymbolFontSize(this.getUIContext(), 20))
               .fontWeight(FontWeight.Medium)
               .fontColor([$r('app.color.str_main')])
 
@@ -360,7 +360,7 @@ export struct SubItemIconManager {
           Text($r('app.string.setting_icon_pack_preview', TokenIconPacks.aegis_icon_packs.length))
           SymbolGlyph($r('sys.symbol.chevron_right'))
             .fontColor([$r('sys.color.font_tertiary')])
-            .fontSize(24)
+            .fontSize(alignedSymbolFontSize(this.getUIContext(), 24))
             .height(48)
             .align(Alignment.Center)
             .rotate(this.collapsed ? { angle: 0 } : { angle: 90 })
@@ -428,7 +428,7 @@ export struct SubItemIconManager {
                 Row() {
                   if (this.isEditing && this.isDraftEnabled(item.id)) {
                     SymbolGlyph($r('sys.symbol.line_3_horizontal'))
-                      .fontSize(18)
+                      .fontSize(alignedSymbolFontSize(this.getUIContext(), 18))
                       .fontColor([$r('sys.color.ohos_id_color_text_secondary')])
                       .margin({ right: 4 })
                   }
@@ -472,7 +472,7 @@ export struct SubItemIconManager {
                   if (!this.isEditing && item.aegisPack) {
                     Row() {
                       SymbolGlyph($r('sys.symbol.trash'))
-                        .fontSize(20)
+                        .fontSize(alignedSymbolFontSize(this.getUIContext(), 20))
                         .fontWeight(FontWeight.Medium)
                         .fontColor([$r('app.color.str_main')])
                     }
@@ -603,7 +603,7 @@ export struct SubItemIconManager {
           if (AppPreference.getPreference(PREF_KEYS.APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE) as boolean) {
             Row() {
               SymbolGlyph($r('sys.symbol.info_circle'))
-                .fontSize(16)
+                .fontSize(alignedSymbolFontSize(this.getUIContext(), 16))
                 .fontColor([$r('sys.color.ohos_id_color_text_secondary')])
                 .margin({ right: 6 })
               Text($r('app.string.icon_pack_cloud_backup_hint'))

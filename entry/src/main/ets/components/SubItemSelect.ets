@@ -1,5 +1,5 @@
 import { MaterialTheme } from './MaterialTheme';
-import { SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
+import { alignedSymbolFontSize, SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
 
 /**
  * 基础选择组件
@@ -45,7 +45,7 @@ export struct SubItemSelect {
           Row({ space: 10 }) {
             if (this.icon != undefined) {
               SymbolGlyph(this.icon)
-                .fontSize(20)
+                .fontSize(alignedSymbolFontSize(this.getUIContext(), 20))
                 .fontWeight(FontWeight.Medium)
                 .fontColor([$r('app.color.str_main')])
             }
