@@ -16,7 +16,7 @@ import { PageScaffold } from '../components/PageScaffold';
 import { SettingItem } from '../components/SettingItem';
 import { SubItemButton } from '../components/SubItemButton';
 import { SubItemDivider } from '../components/SubItemDivider';
-import { SETTING_ROW_PADDING, SETTING_ROW_MIN_HEIGHT, SETTING_TITLE_INSET_LEFT } from '../components/SettingStyle';
+import { SETTING_ROW_PADDING, SETTING_ROW_MIN_HEIGHT, SETTING_ROW_DESCRIPTION_HEIGHT } from '../components/SettingStyle';
 // [冷启动优化] 历史面板与反馈内容仅在首次打开对应面板时加载
 import lazy { CloudBackupHistorySheet, cloudBackupHistorySheetOptions } from './setting/CloudBackupHistorySheet';
 import lazy { FeedbackSheet } from './setting/FeedbackSheet';
@@ -36,10 +36,10 @@ struct BackupStatusRow {
 
   build() {
     Row({ space: 12 }) {
-      Column({ space: 4 }) {
+      Column({ space: 2 }) {
         Text(this.label).fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor($r('sys.color.font_primary'))
         if (this.description !== '') {
-          Text(this.description).fontSize($r('sys.float.ohos_id_text_size_caption'))
+          Text(this.description).fontSize($r('sys.float.ohos_id_text_size_body2'))
             .fontColor(this.warning ? $r('sys.color.ohos_id_color_warning') : $r('sys.color.font_secondary'))
         }
       }
@@ -48,7 +48,8 @@ struct BackupStatusRow {
         .constraintSize({ maxWidth: '45%' })
         .fontColor(this.warning ? $r('sys.color.ohos_id_color_warning') : $r('sys.color.font_secondary'))
     }
-    .width('100%').padding(SETTING_ROW_PADDING).constraintSize({ minHeight: SETTING_ROW_MIN_HEIGHT })
+    .width('100%').padding(SETTING_ROW_PADDING)
+    .constraintSize({ minHeight: this.description === '' ? SETTING_ROW_MIN_HEIGHT : SETTING_ROW_DESCRIPTION_HEIGHT })
   }
 }
 
@@ -282,7 +283,7 @@ export struct ShowCloudSyncDetailsPage {
   build() {
     HdsNavDestination() {
       PageScaffold({ bgColor: this.pageBackground() }) {
-        List({ space: 12, scroller: this.scroller }) {
+        List({ space: 16, scroller: this.scroller }) {
           ListItem().height(CommonConstants.AVOID_TOP_BASE_HEIGHT)
           if (this.isLoading || this.isRetryingCleanup || this.serviceBusy || this.cleanupPending || this.actionMessage !== '') {
             ListItem() {
@@ -326,37 +327,37 @@ export struct ShowCloudSyncDetailsPage {
                 label: $r('app.string.cloud_sync_status'), description: $r('app.string.cloud_sync_status_hint'),
                 value: this.cloudSyncEnabled ? $r('app.string.cloud_sync_enabled') : $r('app.string.cloud_sync_disabled')
               })
-              SubItemDivider({ insetLeft: SETTING_TITLE_INSET_LEFT })
+              SubItemDivider()
               BackupStatusRow({
                 label: $r('app.string.cloud_sync_last_time'), description: $r('app.string.cloud_backup_last_time_hint'),
                 value: this.lastSyncTime !== '' ? this.lastSyncTime : $r('app.string.cloud_sync_never')
               })
-              SubItemDivider({ insetLeft: SETTING_TITLE_INSET_LEFT })
+              SubItemDivider()
               BackupStatusRow({
                 label: $r('app.string.cloud_sync_encryption'),
                 value: this.isHuaweiLoggedIn ? $r('app.string.cloud_sync_encryption_huawei_account') :
                   $r('app.string.cloud_sync_encryption_none')
               })
-              SubItemDivider({ insetLeft: SETTING_TITLE_INSET_LEFT })
+              SubItemDivider()
               BackupStatusRow({ label: $r('app.string.cloud_sync_network'), value: $r('app.string.cloud_sync_wifi_only') })
-              SubItemDivider({ insetLeft: SETTING_TITLE_INSET_LEFT })
+              SubItemDivider()
               BackupStatusRow({
                 label: $r('app.string.cloud_backup_global_sync_state'),
                 description: $r('app.string.cloud_backup_global_sync_hint'), value: this.getSyncStateText()
               })
               if (this.syncError !== CloudBackupSyncError.NO_ERROR) {
-                SubItemDivider({ insetLeft: SETTING_TITLE_INSET_LEFT })
+                SubItemDivider()
                 BackupStatusRow({ label: $r('app.string.cloud_sync_sync_error'), value: this.getSyncErrorText(), warning: true })
               }
               if (this.lastFailure !== null) {
-                SubItemDivider({ insetLeft: SETTING_TITLE_INSET_LEFT })
+                SubItemDivider()
                 BackupStatusRow({
                   label: $r('app.string.cloud_backup_last_failure_title'),
                   description: this.lastFailureReasonText(this.lastFailure),
                   value: this.lastFailureStageText(this.lastFailure), warning: true
                 })
                 if (this.lastFailure.detail !== undefined) {
-                  SubItemDivider({ insetLeft: SETTING_TITLE_INSET_LEFT })
+                  SubItemDivider()
                   BackupStatusRow({
                     label: $r('app.string.cloud_backup_failure_detail_label'),
                     value: this.lastFailureDetailText(this.lastFailure), warning: true
@@ -365,9 +366,9 @@ export struct ShowCloudSyncDetailsPage {
                 Text($r('app.string.cloud_backup_last_failure_feedback'))
                   .fontSize($r('sys.float.ohos_id_text_size_caption'))
                   .fontColor($r('sys.color.ohos_id_color_warning'))
-                  .width('100%').padding({ left: 16, right: 16 })
+                  .width('100%').padding({ left: 12, right: 12 })
                 SubItemButton({
-                  symbol: $r('sys.symbol.envelope'), text: $r('app.string.app_issue_feedback'),
+                  navigation: true, text: $r('app.string.app_issue_feedback'),
                   description: $r('app.string.cloud_backup_last_failure_feedback_entry'), descriptionMaxLines: 0
                 })
                   .enabled(!this.interactionBlocked())
@@ -381,14 +382,14 @@ export struct ShowCloudSyncDetailsPage {
                 label: $r('app.string.cloud_sync_icon_pack_status'), description: $r('app.string.cloud_sync_icon_pack_hint'),
                 value: this.getIconPackStatusText()
               })
-              SubItemDivider({ insetLeft: SETTING_TITLE_INSET_LEFT })
+              SubItemDivider()
               BackupStatusRow({
                 label: $r('app.string.cloud_sync_icon_pack_last_time'),
                 value: this.iconPackStatusKnown && this.iconPackBackupTime !== '' ?
                   this.iconPackBackupTime : this.iconPackMetaAbsent && !this.iconPackBackupExists ?
                     $r('app.string.cloud_sync_never') : $r('app.string.cloud_backup_value_unknown')
               })
-              SubItemDivider({ insetLeft: SETTING_TITLE_INSET_LEFT })
+              SubItemDivider()
               BackupStatusRow({
                 label: $r('app.string.cloud_sync_icon_pack_source_device'),
                 value: this.iconPackStatusKnown && this.iconPackSourceDevice.trim() !== '' ?
@@ -400,14 +401,14 @@ export struct ShowCloudSyncDetailsPage {
             SettingItem({ title: $r('app.string.cloud_sync_operations') }) {
               if (this.cloudSyncEnabled) {
                 SubItemButton({
-                  symbol: $r('sys.symbol.mobiledata'), text: $r('app.string.cloud_sync_trigger_sync'),
+                  text: $r('app.string.cloud_sync_trigger_sync'),
                   description: $r('app.string.cloud_sync_trigger_sync_des'), descriptionMaxLines: 0
                 })
                   .enabled(!this.interactionBlocked() && this.isHuaweiLoggedIn)
                   .onClick(() => this.triggerFileSync())
                 SubItemDivider()
                 SubItemButton({
-                  symbol: $r('sys.symbol.arrow_clockwise'), text: $r('app.string.cloud_backup_manual'),
+                  text: $r('app.string.cloud_backup_manual'),
                   description: $r('app.string.cloud_backup_manual_des'), descriptionMaxLines: 0
                 })
                   .enabled(!this.interactionBlocked() && this.isHuaweiLoggedIn)
@@ -415,7 +416,7 @@ export struct ShowCloudSyncDetailsPage {
                 SubItemDivider()
               }
               SubItemButton({
-                symbol: $r('sys.symbol.arrow_counterclockwise_clock'), text: $r('app.string.cloud_backup_history_title'),
+                navigation: true, text: $r('app.string.cloud_backup_history_title'),
                 description: $r('app.string.cloud_backup_history_subtitle'), descriptionMaxLines: 0
               })
                 .id('cloud-backup-history-open')
@@ -424,7 +425,7 @@ export struct ShowCloudSyncDetailsPage {
                   if (this.canStartAction()) { this.isHistorySheetVisible = true; }
                 })
               SubItemDivider()
-              SubItemButton({ symbol: $r('sys.symbol.gearshape'), text: $r('app.string.cloud_sync_open_cloud_space') })
+              SubItemButton({ navigation: true, text: $r('app.string.cloud_sync_open_cloud_space') })
                 .onClick(() => this.startCloudSpaceSettings())
             }
           }
@@ -439,7 +440,7 @@ export struct ShowCloudSyncDetailsPage {
                   .enabled(!this.interactionBlocked() && this.isHuaweiLoggedIn)
                   .onClick(() => this.showClearCloudStorageDialog())
               }
-              .padding(16).width('100%')
+              .padding(SETTING_ROW_PADDING).width('100%')
             }
           }
         }

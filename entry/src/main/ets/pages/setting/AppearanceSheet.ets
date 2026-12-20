@@ -43,12 +43,11 @@ export struct AppearanceSheet {
     Column() {
       HdsNavigation(this.pageInfos) {
         Column() {
-          List({ scroller: this.sheetScroller, space: 10 }) {
+          List({ scroller: this.sheetScroller, space: 16 }) {
             // 通用分组
             ListItem() {
               SettingItem({ title: $r('app.string.setting_group_general') }) {
                 SubItemToggle({
-                  icon: $r('sys.symbol.chevron_up_2_circle'),
                   title: $r('app.string.show_next_token'),
                   isOn: AppPreference.getPreference(PREF_KEYS.APPEARANCE_SHOW_NEXT_TOKEN_ENABLE) as boolean,
                   description: $r('app.string.show_next_token_des'),
@@ -59,10 +58,9 @@ export struct AppearanceSheet {
                 })
 
                 if (!this.window.IsPc) {
-                  SubItemDivider({ insetLeft: 46 })
+                  SubItemDivider()
 
                   SubItemToggle({
-                    icon: $r('sys.symbol.rectangle_stack'),
                     title: $r('app.string.chain_animation'),
                     isOn: this.token_preference.app_appearance_chain_animation_enable,
                     description: $r('app.string.chain_animation_des'),
@@ -80,7 +78,6 @@ export struct AppearanceSheet {
             ListItem() {
               SettingItem({ title: $r('app.string.setting_group_appearance') }) {
                 SubItemSelect({
-                  icon: $r('sys.symbol.dark'),
                   title: $r('app.string.setting_color_mode'),
                   values: [$r('app.string.setting_color_mode_system'), $r('app.string.setting_color_mode_dark'),
                     $r('app.string.setting_color_mode_light'),],
@@ -98,10 +95,9 @@ export struct AppearanceSheet {
                   }
                 })
 
-                SubItemDivider({ insetLeft: 46 })
+                SubItemDivider()
 
                 SubItemEnumSelect({
-                  icon: $r('sys.symbol.slider_horizontal_2'),
                   title: $r('app.string.setting_top_effect_type'),
                   options: AVAILABLE_TOP_EFFECT_TYPES,
                   description: $r('app.string.setting_top_effect_type_desc'),
@@ -115,11 +111,10 @@ export struct AppearanceSheet {
                   }
                 })
 
-                SubItemDivider({ insetLeft: 46 })
+                SubItemDivider()
 
                 if (!this.window.IsPcOrTablet) {
                   SubItemEnumSelect({
-                    icon: $r('sys.symbol.blur_bar'),
                     title: $r('app.string.setting_bottom_tabs_type'),
                     options: AVAILABLE_BOTTOM_TABS_TYPES,
                     description: $r('app.string.setting_bottom_tabs_type_desc'),
@@ -133,15 +128,15 @@ export struct AppearanceSheet {
                     }
                   })
 
-                  SubItemDivider({ insetLeft: 46 })
+                  SubItemDivider()
                 }
 
                 SubItemIconManager()
 
-                SubItemDivider({ insetLeft: 46 })
+                SubItemDivider()
 
                 SubItemButton({
-                  symbol: $r("sys.symbol.paintpalette"),
+                  navigation: true,
                   text: $r('app.string.customize_appearance')
                 })
                   .onClick(throttle((event) => {
@@ -155,7 +150,6 @@ export struct AppearanceSheet {
             ListItem() {
               SettingItem({ title: $r('app.string.setting_group_material') }) {
                 SubItemToggle({
-                  icon: $r('sys.symbol.lightbulb_max'),
                   title: $r('app.string.setting_immersive_enable'),
                   description: $r('app.string.setting_immersive_enable_desc'),
                   isOn: this.material_preference.app_appearance_immersive_enable,
@@ -168,10 +162,9 @@ export struct AppearanceSheet {
                 })
 
                 if (this.material_preference.app_appearance_immersive_enable) {
-                  SubItemDivider({ insetLeft: 46 })
+                  SubItemDivider()
 
                   SubItemToggle({
-                    icon: $r('sys.symbol.hand_point_up_tap'),
                     title: $r('app.string.setting_immersive_interactive'),
                     description: $r('app.string.setting_immersive_interactive_desc'),
                     isOn: this.material_preference.app_appearance_immersive_interactive,
@@ -183,10 +176,9 @@ export struct AppearanceSheet {
                     }
                   })
 
-                  SubItemDivider({ insetLeft: 46 })
+                  SubItemDivider()
 
                   SubItemToggle({
-                    icon: $r('sys.symbol.sun_max'),
                     title: $r('app.string.setting_immersive_light_effect'),
                     description: $r('app.string.setting_immersive_light_effect_desc'),
                     isOn: this.material_preference.app_appearance_immersive_light_effect,
@@ -198,10 +190,9 @@ export struct AppearanceSheet {
                     }
                   })
 
-                  SubItemDivider({ insetLeft: 46 })
+                  SubItemDivider()
 
                   SubItemToggle({
-                    icon: $r('sys.symbol.shadow'),
                     title: $r('app.string.setting_material_shadow'),
                     description: $r('app.string.setting_material_shadow_desc'),
                     isOn: this.material_preference.app_appearance_material_shadow,
@@ -213,10 +204,9 @@ export struct AppearanceSheet {
                     }
                   })
 
-                  SubItemDivider({ insetLeft: 46 })
+                  SubItemDivider()
 
                   SubItemEnumSelect({
-                    icon: $r('sys.symbol.layer'),
                     title: $r('app.string.setting_immersive_style'),
                     options: AVAILABLE_IMMERSIVE_STYLES,
                     description: $r('app.string.setting_immersive_style_desc'),
@@ -232,7 +222,6 @@ export struct AppearanceSheet {
                   SubItemDivider()
 
                   SubItemColor({
-                    icon: $r('sys.symbol.paintpalette'),
                     title: $r('app.string.setting_material_color'),
                     description: $r('app.string.setting_material_color_desc'),
                     colors: [{
@@ -248,7 +237,6 @@ export struct AppearanceSheet {
                   SubItemDivider()
 
                   SubItemColor({
-                    icon: $r('sys.symbol.light_color'),
                     title: $r('app.string.setting_light_color'),
                     description: $r('app.string.setting_light_color_desc'),
                     colors: [{
@@ -261,11 +249,10 @@ export struct AppearanceSheet {
                     }
                   })
 
-                  SubItemDivider({ insetLeft: 46 })
+                  SubItemDivider()
 
                   SubItemButton({
-                    text: $r('app.string.setting_material_reset_colors'),
-                    symbol: $r('sys.symbol.arrow_counterclockwise')
+                    text: $r('app.string.setting_material_reset_colors')
                   })
                     .onClick(() => {
                       AppPreference.setPreference(PREF_KEYS.APPEARANCE_MATERIAL_COLOR, 0x00000000);

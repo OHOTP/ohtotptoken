@@ -444,7 +444,7 @@ export struct SheetCoordinator {
 
   @Builder
   SettingEntryList() {
-    List({ space: 10, scroller: this.scroller }) {
+    List({ space: 16, scroller: this.scroller }) {
       // 华为账号登录卡片：与设置子项共用 SettingItem 分组卡片表面
       ListItem() {
         SettingItem({ title: '' }) {
@@ -556,7 +556,7 @@ export struct SheetCoordinator {
               this.backupSheetOptions())
 
           // 左侧跳过行边距 16vp、图标 20vp 和图文间距 10vp，与标题对齐。
-          SubItemDivider({ insetLeft: 46 })
+          SubItemDivider({ hasIcon: true })
 
           SubItemButton({
             symbol: $r('sys.symbol.link'),
@@ -594,7 +594,7 @@ export struct SheetCoordinator {
             .bindSheet($$this.isSafetySheetVisible, this.SecuritySheetBuilder(false),
               MaterialSheetStyle.options())
 
-          SubItemDivider({ insetLeft: 46 })
+          SubItemDivider({ hasIcon: true })
 
           SubItemButton({
             symbol: $r('sys.symbol.chevron_up_2_circle'),
@@ -612,7 +612,7 @@ export struct SheetCoordinator {
               MaterialSheetStyle.options())
 
           if (this.debug_mode_is_on) {
-            SubItemDivider({ insetLeft: 46 })
+            SubItemDivider({ hasIcon: true })
 
             SubItemButton({
               symbol: $r('sys.symbol.wrench_and_screwdriver'),
@@ -651,7 +651,7 @@ export struct SheetCoordinator {
             .bindSheet($$this.isAgreementSheetVisible, this.AgreementSheetBuilder(false),
               MaterialSheetStyle.options())
 
-          SubItemDivider({ insetLeft: 46 })
+          SubItemDivider({ hasIcon: true })
 
           SubItemButton({
             symbol: $r('sys.symbol.envelope'),
@@ -668,7 +668,7 @@ export struct SheetCoordinator {
             .bindSheet($$this.isFeedbackSheetVisible, this.FeedbackSheetBuilder(false),
               MaterialSheetStyle.options())
 
-          SubItemDivider({ insetLeft: 46 })
+          SubItemDivider({ hasIcon: true })
 
           SubItemButton({
             symbol: $r('sys.symbol.info_circle'),

@@ -1,7 +1,8 @@
 import { AppWindowInfo } from 'common';
 
 import { AppStorageV2 } from "@kit.ArkUI";
-import { alignedSymbolFontSize, SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
+import { alignedSymbolFontSize, SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_DESCRIPTION_HEIGHT } from './SettingStyle';
+import { SettingRowText } from './SettingRowText';
 
 export class SliderItem {
   name: ResourceStr = '';
@@ -21,7 +22,6 @@ export struct SubItemSlider {
   @Require @Param title: string | Resource = 'aaaa';
   @Require @Param items: SliderItem[] = [{name: "a", default: 2, min: 0, max: 10}];
   @Param disable: boolean = false;
-  @Param icon: Resource | undefined = undefined;
   @Param description: string  | Resource = 'aaa';
   @Local window: AppWindowInfo = AppStorageV2.connect(AppWindowInfo) as AppWindowInfo;
   @Local collapsed: boolean = true;
@@ -33,48 +33,13 @@ export struct SubItemSlider {
   build() {
     Column() {
       Row({ space: 12 }) {
-        Column({ space: 4 }) {
-          Row({ space: 10 }) {
-            if (this.icon != undefined) {
-              SymbolGlyph(this.icon)
-                .fontSize(alignedSymbolFontSize(this.getUIContext(), 20))
-                .fontWeight(FontWeight.Medium)
-                .fontColor([$r('app.color.str_main')])
-            }
-            Text(this.title)
-              .fontSize($r('sys.float.ohos_id_text_size_body1'))
-              .fontColor($r('sys.color.ohos_id_color_text_primary'))
-              .fontWeight(FontWeight.Regular)
-              .textAlign(TextAlign.Start)
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .layoutWeight(1)
-          }
-          .width('100%')
-          .alignItems(VerticalAlign.Center)
-          if (this.description != '') {
-            Text(this.description)
-              .width('100%')
-              .padding({ left: this.icon !== undefined ? SETTING_ROW_ICON_OFFSET : 0 })
-              .fontSize($r('sys.float.ohos_id_text_size_body2'))
-              .fontColor($r('sys.color.ohos_id_color_text_secondary'))
-              .fontWeight(FontWeight.Regular)
-              .fontFamily('HarmonyHeiTi')
-              .lineHeight(19)
-              .textAlign(TextAlign.Start)
-              .maxLines(2)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-          }
-        }
-        .layoutWeight(1)
-        .alignItems(HorizontalAlign.Start)
+        SettingRowText({ title: this.title, description: this.description }).layoutWeight(1)
         Row({ space: 10 }) {
           SymbolGlyph($r('sys.symbol.chevron_right'))
             .fontColor([$r('sys.color.font_tertiary')])
-            .fontSize(alignedSymbolFontSize(this.getUIContext(), 24))
+            .fontSize(alignedSymbolFontSize(this.getUIContext(), 12))
             .align(Alignment.Center)
             .rotate(this.collapsed ? { angle: 0 } : { angle: 90 })
-            .translate(this.collapsed ? {} : { x: -3 })
         }
         .alignItems(VerticalAlign.Center)
       }
@@ -120,7 +85,7 @@ export struct SubItemSlider {
       }
     }
     .padding(SETTING_ROW_PADDING)
-    .constraintSize({ minHeight: SETTING_ROW_MIN_HEIGHT })
+    .constraintSize({ minHeight: this.description === '' ? SETTING_ROW_MIN_HEIGHT : SETTING_ROW_DESCRIPTION_HEIGHT })
     .justifyContent(FlexAlign.Center)
   }
 }

@@ -2,7 +2,8 @@ import { ColorSelectDialog } from "../dialogs/ColorSelectDialog";
 import { dialogSystemMaterial, colorHex, hexColor, DeviceInfoHelper } from 'common';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { HdsColorPickerHostModule, HdsColorPickerParams } from './HdsColorPickerTypes';
-import { alignedSymbolFontSize, SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
+import { alignedSymbolFontSize, SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_DESCRIPTION_HEIGHT } from './SettingStyle';
+import { SettingRowText } from './SettingRowText';
 
 export class ColorItem {
   name: ResourceStr = '';
@@ -16,7 +17,6 @@ export struct SubItemColor {
   @Require @Param title: string | Resource = '';
   @Require @Param colors: ColorItem[] = [{name: "a", color: 0}];
   @Param disable: boolean = false;
-  @Param icon: Resource | undefined = undefined;
   @Param description: string | Resource = '';
   @Param rowPadding: Padding = SETTING_ROW_PADDING;
   @Param expandable: boolean = false;
@@ -81,39 +81,7 @@ export struct SubItemColor {
 
   @Builder
   titleBuilder() {
-      Column({ space: 4 }) {
-        Row({ space: 10 }) {
-          if (this.icon != undefined) {
-            SymbolGlyph(this.icon)
-              .fontSize(alignedSymbolFontSize(this.getUIContext(), 20))
-              .fontWeight(FontWeight.Medium)
-              .fontColor([$r('app.color.str_main')])
-          }
-          Text(this.title)
-            .fontSize($r('sys.float.ohos_id_text_size_body1'))
-            .fontColor($r('sys.color.ohos_id_color_text_primary'))
-            .fontWeight(FontWeight.Regular)
-            .textAlign(TextAlign.Start)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .layoutWeight(1)
-        }
-        .width('100%')
-        .alignItems(VerticalAlign.Center)
-        if (this.description != '') {
-          Text(this.description)
-            .width('100%')
-            .padding({ left: this.icon !== undefined ? SETTING_ROW_ICON_OFFSET : 0 })
-            .fontSize($r('sys.float.ohos_id_text_size_body2'))
-            .fontColor($r('sys.color.ohos_id_color_text_secondary'))
-            .fontWeight(FontWeight.Regular)
-            .fontFamily('HarmonyHeiTi')
-            .lineHeight(19)
-            .textAlign(TextAlign.Start)
-        }
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
+    SettingRowText({ title: this.title, description: this.description }).layoutWeight(1)
   }
 
   @Builder
@@ -164,12 +132,12 @@ export struct SubItemColor {
           this.titleBuilder()
           SymbolGlyph($r('sys.symbol.chevron_right'))
             .fontColor([$r('sys.color.font_tertiary')])
-            .fontSize(alignedSymbolFontSize(this.getUIContext(), 24))
+            .fontSize(alignedSymbolFontSize(this.getUIContext(), 12))
             .rotate({ angle: this.collapsed ? 0 : 90 })
             .translate(this.collapsed ? {} : { x: -3 })
         }
         .width('100%')
-        .constraintSize({ minHeight: SETTING_ROW_MIN_HEIGHT })
+        .constraintSize({ minHeight: this.description === '' ? SETTING_ROW_MIN_HEIGHT : SETTING_ROW_DESCRIPTION_HEIGHT })
         .padding(this.rowPadding)
         .alignItems(VerticalAlign.Center)
         .onClick(() => {
@@ -191,7 +159,7 @@ export struct SubItemColor {
         }
         .width('100%')
         .padding(this.rowPadding)
-        .constraintSize({ minHeight: SETTING_ROW_MIN_HEIGHT })
+        .constraintSize({ minHeight: this.description === '' ? SETTING_ROW_MIN_HEIGHT : SETTING_ROW_DESCRIPTION_HEIGHT })
         .alignItems(VerticalAlign.Center)
       }
     }

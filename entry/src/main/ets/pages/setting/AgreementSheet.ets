@@ -34,17 +34,17 @@ export struct AgreementSheet {
           List({ scroller: this.sheetScroller, space: 10 }) {
             ListItem() {
               SettingItem({ title: "" }) {
-                SubItemButton({ symbol: $r("sys.symbol.person_shield"), text: $r('app.string.privacy_statement') })
+                SubItemButton({ navigation: true, text: $r('app.string.privacy_statement') })
                   .onClick(throttle((event) => {
                     const privacyUrl = AppStorage.get("AppPrivacyManageInfoUrl") as string;
                     this.pageInfos.pushPathByName(ROUTE_NAMES.WebPage,
                       new WebPageParams(privacyUrl, $r('app.string.privacy_statement')));
                   }, 1000))
 
-                SubItemDivider({ insetLeft: 46 })
+                SubItemDivider()
 
                 SubItemButton({
-                  symbol: $r("sys.symbol.doc_plaintext_and_pencil"),
+                  navigation: true,
                   text: $r('app.string.user_agreement')
                 })
                   .onClick(throttle((event) => {

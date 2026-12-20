@@ -10,6 +10,8 @@ import { MaterialSheetStyle } from '../components/MaterialSheetStyle';
 import { MaterialTheme } from '../components/MaterialTheme';
 import { PageScaffold } from '../components/PageScaffold';
 import { SettingItem } from '../components/SettingItem';
+import { SubItemDivider } from '../components/SubItemDivider';
+import { SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING } from '../components/SettingStyle';
 
 @Entry
 @Preview
@@ -396,11 +398,13 @@ export struct ShowCloudBackupHistoryPage {
 
   @Builder
   DetailValue(label: ResourceStr, value: ResourceStr) {
-    Column({ space: 4 }) {
-      Text(label).fontSize($r('sys.float.ohos_id_text_size_caption')).fontColor($r('sys.color.font_secondary'))
-      Text(value).fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor($r('sys.color.font_primary'))
+    Row({ space: 12 }) {
+      Text(label).fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor($r('sys.color.font_primary'))
+        .layoutWeight(1)
+      Text(value).fontSize($r('sys.float.ohos_id_text_size_body2')).fontColor($r('sys.color.font_secondary'))
+        .textAlign(TextAlign.End).constraintSize({ maxWidth: '55%' })
     }
-    .alignItems(HorizontalAlign.Start).width('100%').padding(12)
+    .width('100%').padding(SETTING_ROW_PADDING).constraintSize({ minHeight: SETTING_ROW_MIN_HEIGHT })
   }
 
   @Builder
@@ -426,11 +430,17 @@ export struct ShowCloudBackupHistoryPage {
         if (this.selectedRecord !== null) {
           SettingItem({ title: $r('app.string.cloud_backup_detail_metadata') }) {
             this.DetailValue($r('app.string.cloud_backup_detail_date'), this.recordDateText(this.selectedRecord))
+            SubItemDivider()
             this.DetailValue($r('app.string.cloud_backup_detail_source'), this.sourceText(this.selectedRecord))
+            SubItemDivider()
             this.DetailValue($r('app.string.cloud_backup_detail_device'), this.deviceNameText(this.selectedRecord))
+            SubItemDivider()
             this.DetailValue($r('app.string.cloud_backup_detail_content'), this.metadataText(this.selectedRecord))
+            SubItemDivider()
             this.DetailValue($r('app.string.cloud_backup_detail_location'), this.locationText(this.selectedRecord))
+            SubItemDivider()
             this.DetailValue($r('app.string.cloud_backup_detail_size'), this.sizeText(this.selectedRecord))
+            SubItemDivider()
             this.DetailValue($r('app.string.cloud_sync_token_count'), this.tokenCountText(this.selectedRecord))
           }
           Text($r('app.string.cloud_backup_detail_privacy_hint'))
@@ -473,11 +483,11 @@ export struct ShowCloudBackupHistoryPage {
                   if (this.selectedRecord !== null) { this.showDeleteConfirmDialog(this.selectedRecord); }
                 })
             }
-            .padding(16).width('100%')
+            .padding(SETTING_ROW_PADDING).width('100%')
           }
         }
       }
-      .padding({ left: 20, right: 20, top: 20, bottom: this.window.AvoidBottomHeight + 24 })
+      .padding({ left: 16, right: 16, top: 20, bottom: this.window.AvoidBottomHeight + 24 })
       .width('100%').alignItems(HorizontalAlign.Start)
     }
     .width('100%').height('100%').scrollBar(BarState.Off)

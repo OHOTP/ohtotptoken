@@ -111,11 +111,10 @@ export struct DeveloperOptionsSheet {
   build() {
     Column() {
       HdsNavigation() {
-        List({ scroller: this.sheetScroller, space: 10 }) {
+        List({ scroller: this.sheetScroller, space: 16 }) {
           ListItem() {
             SettingItem({ title: $r('app.string.setting_group_general') }) {
               SubItemToggle({
-                icon: $r('sys.symbol.gearshape'),
                 title: $r('app.string.debug_mode'),
                 isOn: AppPreference.getPreference(PREF_KEYS.DEBUG_MODE_ON) as boolean,
                 description: $r('app.string.debug_mode_des'),
@@ -130,20 +129,12 @@ export struct DeveloperOptionsSheet {
 
           ListItem() {
             SettingItem({ title: $r('app.string.cloud_diagnostics_title') }) {
-              Row({ space: 12 }) {
-                Text($r('app.string.cloud_diagnostics_session'))
-                  .fontSize($r('sys.float.ohos_id_text_size_body1'))
-                  .fontColor($r('sys.color.font_primary'))
-                  .layoutWeight(1)
-                Toggle({ type: ToggleType.Switch, isOn: this.cloudDiagnosticsEnabled })
-                  .responseRegion({ x: -6, y: -14, width: 48, height: 48 })
-                  .onChange((isOn: boolean) => this.changeCloudDiagnostics(isOn))
-              }
-              .width('100%').padding(16).constraintSize({ minHeight: 56 })
-              Text($r('app.string.cloud_diagnostics_description'))
-                .fontSize($r('sys.float.ohos_id_text_size_body2'))
-                .fontColor($r('sys.color.font_secondary'))
-                .width('100%').padding({ left: 16, right: 16, bottom: 16 })
+              SubItemToggle({
+                title: $r('app.string.cloud_diagnostics_session'),
+                description: $r('app.string.cloud_diagnostics_description'),
+                isOn: this.cloudDiagnosticsEnabled,
+                onChange: (isOn: boolean) => this.changeCloudDiagnostics(isOn)
+              })
             }
           }
           .padding({ left: SETTING_PAGE_INSET, right: SETTING_PAGE_INSET })
@@ -151,7 +142,6 @@ export struct DeveloperOptionsSheet {
           ListItem() {
             SettingItem({ title: $r('app.string.setting_group_token_operations') }) {
               SubItemButton({
-                symbol: $r('sys.symbol.plus_circle'),
                 text: $r('app.string.developer_add_test_tokens'),
                 description: $r('app.string.developer_add_test_tokens_description')
               })
@@ -159,10 +149,9 @@ export struct DeveloperOptionsSheet {
                   this.showAddTestTokensConfirmDialog();
                 })
 
-              SubItemDivider({ insetLeft: 46 })
+              SubItemDivider()
 
               SubItemButton({
-                symbol: $r('sys.symbol.trash'),
                 text: $r('app.string.developer_remove_test_tokens'),
                 description: $r('app.string.developer_remove_test_tokens_description')
               })

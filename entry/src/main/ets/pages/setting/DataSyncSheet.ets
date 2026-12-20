@@ -65,7 +65,6 @@ export struct DataSyncSheet {
             ListItem() {
               SettingItem({ title: "" }) {
                 SubItemToggle({
-                  icon: $r('sys.symbol.link'),
                   title: $r('app.string.data_rdb_sync'),
                   isOn: this.RdbSyncEnable as boolean,
                   description: $r('app.string.data_rdb_sync_des'),
@@ -78,10 +77,10 @@ export struct DataSyncSheet {
                   }
                 })
 
-                SubItemDivider({ insetLeft: 46 })
+                SubItemDivider()
 
                 SubItemButton({
-                  symbol: $r('sys.symbol.arrow_counterclockwise_clock'),
+                  navigation: true,
                   text: $r('app.string.data_rdb_sync_details')
                 })
                   .onClick(throttle((event) => {
@@ -91,11 +90,11 @@ export struct DataSyncSheet {
                 // 手表同步（P2P / BLE）默认隐藏：仅在调试模式（关于页版本号连点 7 次）下展示。
                 // 该能力依赖 Wear Engine 深度权限，暂未通过审核，避免普通用户触达。
                 if (this.debugModeIsOn) {
-                  SubItemDivider({ insetLeft: 46 })
+                  SubItemDivider()
 
                   // 手表同步(P2P): 经 Wear Engine 应用间消息下发令牌(独立子页面, 经本 Sheet 内嵌导航栈 push)
                   SubItemButton({
-                    symbol: $r('sys.symbol.transfer'),
+                    navigation: true,
                     text: $r('app.string.setting_watch_sync')
                   })
                     .onClick(throttle((event) => {
@@ -106,7 +105,7 @@ export struct DataSyncSheet {
 
                   // 手表同步(BLE): 经 BLE GATT 通道下发令牌(独立子页面, 与 P2P 页互不依赖)
                   SubItemButton({
-                    symbol: $r('sys.symbol.transfer'),
+                    navigation: true,
                     text: $r('app.string.setting_watch_sync_ble')
                   })
                     .onClick(throttle((event) => {

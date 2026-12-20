@@ -396,20 +396,20 @@ export struct BackupAndMigrationSheet {
     Column() {
       HdsNavigation(this.pageInfos) {
         Column({ space: LengthMetrics.vp(12).value }) {
-          List({ scroller: this.sheetScroller, space: 10 }) {
+          List({ scroller: this.sheetScroller, space: 16 }) {
             ListItem() {
               SettingItem({ title: $r('app.string.setting_backup') }) {
-                SubItemButton({ symbol: $r('sys.symbol.save'), text: $r('app.string.setting_backup_export'),
+                SubItemButton({ text: $r('app.string.setting_backup_export'),
                   description: $r('app.string.local_backup_export_description'), descriptionMaxLines: 0 })
                   .id('local-backup-export').constraintSize({ minHeight: 48 }).enabled(!this.blocked())
                   .accessibilityText($r('app.string.setting_backup_export')).onClick(() => { this.callFilePickerSaveFile(); })
-                SubItemDivider({ insetLeft: 46 })
-                SubItemButton({ symbol: $r('sys.symbol.folder'), text: $r('app.string.setting_backup_import'),
+                SubItemDivider()
+                SubItemButton({ text: $r('app.string.setting_backup_import'),
                   description: $r('app.string.local_backup_import_description'), descriptionMaxLines: 0 })
                   .id('local-backup-import').constraintSize({ minHeight: 48 }).enabled(!this.blocked())
                   .accessibilityText($r('app.string.setting_backup_import')).onClick(() => { this.callFilePickerSelectFile(); })
-                SubItemDivider({ insetLeft: 46 })
-                SubItemButton({ symbol: $r('sys.symbol.briefcase'), text: $r('app.string.setting_migration'),
+                SubItemDivider()
+                SubItemButton({ text: $r('app.string.setting_migration'),
                   description: $r('app.string.local_backup_migration_description'), descriptionMaxLines: 0 })
                   .id('local-backup-migration').constraintSize({ minHeight: 48 }).enabled(!this.blocked())
                   .accessibilityText($r('app.string.setting_migration')).onClick(() => { this.callFilePickerSaveMigrationFile(); })
@@ -420,8 +420,8 @@ export struct BackupAndMigrationSheet {
               ListItem() {
                 SettingItem({ title: $r('app.string.setting_import_from_other_apps') }) {
                   ForEach(this.importers, (importer: TokenImporter, index: number) => {
-                    if (index > 0) { SubItemDivider({ insetLeft: 46 }) }
-                    SubItemButton({ symbol: importer.icon, text: importer.name, description: importer.description })
+                    if (index > 0) { SubItemDivider() }
+                    SubItemButton({ text: importer.name, description: importer.description })
                       .enabled(!this.blocked())
                       .onClick(() => {
                         if (this.blocked()) { return; }
@@ -439,7 +439,7 @@ export struct BackupAndMigrationSheet {
             }
             ListItem() {
               SettingItem({ title: $r('app.string.data_rdb_cloud_sync') }) {
-                SubItemToggle({ icon: $r('sys.symbol.icloud'), title: $r('app.string.data_rdb_cloud_sync'),
+                SubItemToggle({ title: $r('app.string.data_rdb_cloud_sync'),
                   isOn: this.cloudBackupEnabled, disable: !this.isHuaweiLoggedIn || this.blocked(),
                   description: this.isHuaweiLoggedIn ? $r('app.string.data_rdb_cloud_sync_des') : $r('app.string.cloud_backup_login_required'),
                   onChange: (isOn: boolean) => {
@@ -453,8 +453,8 @@ export struct BackupAndMigrationSheet {
                     AppPreference.setPreference(PREF_KEYS.APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE, isOn);
                   }
                 })
-                SubItemDivider({ insetLeft: 46 })
-                SubItemButton({ symbol: $r('sys.symbol.info_circle'), text: $r('app.string.data_huawei_cloud_sync_details'),
+                SubItemDivider()
+                SubItemButton({ navigation: true, text: $r('app.string.data_huawei_cloud_sync_details'),
                   description: this.isHuaweiLoggedIn ? '' : $r('app.string.cloud_backup_login_required'),
                   descriptionColor: $r('sys.color.ohos_id_color_warning') })
                   .id('cloud-backup-details-open')

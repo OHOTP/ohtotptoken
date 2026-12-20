@@ -136,13 +136,12 @@ export struct AppearancePage {
           .width('100%')
           .lanes({ minLength: 400, maxLength: this.token_preference.app_appearance_item_max_width })
           .backdropBlur(100)
-          List({ space: 10 }) {
+          List({ space: 16 }) {
             ListItem()
             ListItem() {
               SettingItem({ title: $r('app.string.custom_function') }) {
 
                 SubItemToggle({
-                  icon: $r('sys.symbol.transfer_station'),
                   title: $r('app.string.swap_host_user'),
                   isOn: AppPreference.getPreference(PREF_KEYS.APPEARANCE_SWAP_HOST_USER_ENABLE) as boolean,
                   description: $r('app.string.swap_host_user_des'),
@@ -155,7 +154,6 @@ export struct AppearancePage {
                 SubItemDivider()
 
                 SubItemToggle({
-                  icon: $r('sys.symbol.star_square_stack_fill'),
                   title: $r('app.string.enable_icon_background'),
                   isOn: AppPreference.getPreference(PREF_KEYS.APPEARANCE_LOGO_BACKGROUND) as boolean,
                   description: $r('app.string.enable_icon_background_des'),
@@ -168,7 +166,6 @@ export struct AppearancePage {
                 SubItemDivider()
 
                 SubItemToggle({
-                  icon: $r('sys.symbol.circle_lefthalf_inset_filled'),
                   title: $r('app.string.enable_dark_icon_filter'),
                   isOn: AppPreference.getPreference(PREF_KEYS.APPEARANCE_LOGO_DARK_FILTER) as boolean,
                   description: $r('app.string.enable_dark_icon_filter_des'),
@@ -181,7 +178,6 @@ export struct AppearancePage {
                 SubItemDivider()
 
                 SubItemEnumSelect({
-                  icon: $r('sys.symbol.circle_lefthalf_inset_filled'),
                   title: $r('app.string.token_separator'),
                   options: AVAILABLE_TOKEN_SEPARATORS,
                   selected: this.token_preference.app_appearance_token_separator,
@@ -195,7 +191,6 @@ export struct AppearancePage {
 
                 // 隐藏令牌形态：切换「展开卡片」与旧版「点按显示」，持久化到偏好
                 SubItemEnumSelect({
-                  icon: $r('sys.symbol.eye_slash'),
                   title: $r('app.string.hidden_token_style'),
                   options: AVAILABLE_HIDDEN_TOKEN_STYLES,
                   selected: this.token_preference.app_appearance_hidden_token_style ?? SettingHiddenTokenStyle.EXPAND,
@@ -211,7 +206,6 @@ export struct AppearancePage {
                 SubItemDivider()
 
                 SubItemSlider({
-                  icon: $r('sys.symbol.slider_horizontal_2'),
                   title: $r('app.string.token_item_function_slider'),
                   items: [
                     {
@@ -236,7 +230,6 @@ export struct AppearancePage {
             ListItem() {
               SettingItem({ title: $r('app.string.custom_layout') }) {
                 SubItemEnumSelect({
-                  icon: $r('sys.symbol.arrow_counterclockwise_clock'),
                   title: $r('app.string.token_progress_type'),
                   options: AVAILABLE_TOKEN_PROGRESS_TYPES,
                   selected: this.token_preference.app_appearance_token_progress_type ?? SettingTokenProgressType.LINEAR,
@@ -250,7 +243,6 @@ export struct AppearancePage {
                 SubItemDivider()
 
                 SubItemSlider({
-                  icon: $r('sys.symbol.slider_horizontal_2'),
                   title: $r('app.string.token_item_slider'),
                   items: [
                     {
@@ -374,7 +366,6 @@ export struct AppearancePage {
                 SubItemDivider()
 
                 SubItemSlider({
-                  icon: $r('sys.symbol.slider_horizontal_2'),
                   title: $r('app.string.token_font_slider'),
                   items: [
                     {
@@ -464,7 +455,6 @@ export struct AppearancePage {
             ListItem() {
               SettingItem({ title: $r('app.string.custom_decoration_color') }) {
                 SubItemColor({
-                  icon: $r('sys.symbol.paintpalette'),
                   title: $r('app.string.custom_color_palette'),
                   expandable: true,
                   description: $r('app.string.custom_color_palette_des'),
@@ -612,7 +602,6 @@ export struct AppearancePage {
             ListItem() {
               SettingItem({ title: $r('app.string.custom_appearance_cmd') }) {
                 SubItemButton({
-                  symbol: $r('sys.symbol.arrow_counterclockwise'),
                   text: $r('app.string.appearance_reset_to_default'),
                 })
                   .onClick(() => {

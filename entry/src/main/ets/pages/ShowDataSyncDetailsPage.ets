@@ -14,7 +14,7 @@ import { hdsMaterial, HdsNavDestination, HdsNavDestinationTitleMode, ScrollEffec
 import { CommonConstants } from 'common';
 import { showSnackBar, SnackBarNotifyType } from 'common';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { SETTING_PAGE_INSET } from '../components/SettingStyle';
+import { SETTING_PAGE_INSET, SETTING_ROW_PADDING, SETTING_ROW_MIN_HEIGHT } from '../components/SettingStyle';
 
 const TAG = 'ShowDataSyncDetailsPage';
 const DOMAIN = 0xFF00;
@@ -63,32 +63,22 @@ export struct ShowDataSyncDetailsPage {
               .backgroundColor('#40000000')
               .justifyContent(FlexAlign.Center)
             } else {
-              List({ space: 10, scroller: this.scroller }) {
+              List({ space: 16, scroller: this.scroller }) {
                 // 顶部避让
                 ListItem()
                   .height(CommonConstants.AVOID_TOP_BASE_HEIGHT)
 
                 ListItem() {
                   SettingItem({ title: $r('app.string.data_dev_info') }) {
-                    Row() {
-                      Text(this.deviceName)
-                        .fontSize($r('sys.float.ohos_id_text_size_body2'))
-                        .fontColor($r('sys.color.ohos_id_color_text_primary'))
-                        .fontWeight(FontWeight.Medium)
-                        .textAlign(TextAlign.Start)
-                    }
-                    .padding(10)
+                    Text(this.deviceName)
+                      .fontSize($r('sys.float.ohos_id_text_size_body1'))
+                      .width('100%').padding(SETTING_ROW_PADDING).constraintSize({ minHeight: SETTING_ROW_MIN_HEIGHT })
 
                     SubItemDivider()
 
-                    Row() {
-                      Text(this.deviceId)
-                        .fontSize($r('sys.float.ohos_id_text_size_body2'))
-                        .fontColor($r('sys.color.ohos_id_color_text_primary'))
-                        .fontWeight(FontWeight.Medium)
-                        .textAlign(TextAlign.Start)
-                    }
-                    .padding(10)
+                    Text(this.deviceId)
+                      .fontSize($r('sys.float.ohos_id_text_size_body1'))
+                      .width('100%').padding(SETTING_ROW_PADDING).constraintSize({ minHeight: SETTING_ROW_MIN_HEIGHT })
                   }
 
                 }
@@ -96,19 +86,13 @@ export struct ShowDataSyncDetailsPage {
 
                 ListItem() {
                   SettingItem({ title: $r('app.string.data_kv_sync_time') }) {
-                    Row() {
-                      Text(this.AppDbKVSyncTime as string)
-                        .fontSize($r('sys.float.ohos_id_text_size_body2'))
-                        .fontColor($r('sys.color.ohos_id_color_text_primary'))
-                        .fontWeight(FontWeight.Medium)
-                        .textAlign(TextAlign.Start)
-                    }
-                    .padding(10)
+                    Text(this.AppDbKVSyncTime as string)
+                      .fontSize($r('sys.float.ohos_id_text_size_body1'))
+                      .width('100%').padding(SETTING_ROW_PADDING).constraintSize({ minHeight: SETTING_ROW_MIN_HEIGHT })
 
                     SubItemDivider()
 
                     SubItemButton({
-                      symbol: $r('sys.symbol.arrow_clockwise'),
                       text: $r('app.string.data_kv_sync_manual'),
                       description: $r('app.string.data_kv_sync_manual_des')
                     })
