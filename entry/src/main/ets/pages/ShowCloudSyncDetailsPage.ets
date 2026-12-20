@@ -606,7 +606,7 @@ export struct ShowCloudSyncDetailsPage {
     try {
       this.getUIContext().showAlertDialog({
         systemMaterial: dialogSystemMaterial(), title: $r('app.string.cloud_sync_clear_storage_confirm'), message: message,
-        autoCancel: true, alignment: DialogAlignment.Bottom, gridCount: 4, offset: { dx: 0, dy: -20 },
+        autoCancel: true, alignment: DialogAlignment.Center, gridCount: 4,
         buttonDirection: DialogButtonDirection.VERTICAL,
         buttons: [
           { value: $r('app.string.cloud_sync_clear_storage'), fontColor: $r('sys.color.ohos_id_color_warning'), action: () => {

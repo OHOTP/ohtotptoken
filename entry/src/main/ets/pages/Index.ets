@@ -492,8 +492,7 @@ struct Index {
         dismissDialogAction.dismiss()
       }
     },
-    alignment: DialogAlignment.Bottom,
-    offset: { dx: 0, dy: -20 },
+    alignment: DialogAlignment.Center,
     gridCount: 4,
     customStyle: false,
     cornerRadius: 10,
@@ -1212,8 +1211,7 @@ struct Index {
       }),
       cancel: () => {},
       autoCancel: true,
-      alignment: DialogAlignment.Bottom,
-      offset: { dx: 0, dy: -20 },
+      alignment: DialogAlignment.Center,
       gridCount: 4,
       customStyle: false,
       cornerRadius: 10,

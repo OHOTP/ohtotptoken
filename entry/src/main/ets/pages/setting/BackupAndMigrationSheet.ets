@@ -142,8 +142,7 @@ export struct BackupAndMigrationSheet {
     try {
       this.getUIContext().showAlertDialog({
         systemMaterial: dialogSystemMaterial(), title: title, message: message,
-        autoCancel: true, alignment: DialogAlignment.Bottom, gridCount: 4,
-        offset: { dx: 0, dy: -Math.max(20, this.window.AvoidBottomHeight) },
+        autoCancel: true, alignment: DialogAlignment.Center, gridCount: 4,
         buttonDirection: DialogButtonDirection.VERTICAL,
         buttons: [
           { value: action, fontColor: warning ? $r('sys.color.ohos_id_color_warning') : $r('sys.color.font_emphasize'),
@@ -500,7 +499,7 @@ export struct BackupAndMigrationSheet {
     this.getUIContext().showAlertDialog({
       systemMaterial: dialogSystemMaterial(), title: $r('app.string.cloud_sync_require_huawei_account_title'),
       message: $r('app.string.cloud_sync_require_huawei_account_msg'), autoCancel: true,
-      alignment: DialogAlignment.Bottom, gridCount: 4, offset: { dx: 0, dy: -20 },
+      alignment: DialogAlignment.Center, gridCount: 4,
       buttons: [{ value: $r('app.string.dialog_btn_confirm'), action: () => {} }], cancel: () => {}
     });
   }
