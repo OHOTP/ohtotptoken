@@ -392,7 +392,8 @@ test('reused FeedbackSheet independently registers its real WebPage target and p
 test('production post-verify reason mapping uses neutral unavailable text without unconditional cleanup claims', () => {
   const f = feedbackFixture();
   assert.equal(f.page.lastFailureReasonText(f.page.lastFailure).key, 'app.string.cloud_backup_failure_reason_post_verify');
-  assert.match(details, /Text\(this\.lastFailureReasonText\(this\.lastFailure\)\)/);
+  assert.match(details, /description: this\.lastFailureReasonText\(this\.lastFailure\)/);
+  assert.match(details, /Text\(this\.description\)/);
   for (const locale of ['base', 'en_US', 'zh_CN', 'zh_TW']) {
     const rows = JSON.parse(load(`common/src/main/resources/${locale}/element/string.json`)).string;
     const value = rows.find(item => item.name === 'cloud_backup_failure_reason_post_verify').value;
