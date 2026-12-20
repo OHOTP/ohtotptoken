@@ -651,7 +651,7 @@ export struct TokenItem {
 
   /**
    * 安全隐藏模式的展开区：整卡向下增高，验证码与倒计时占满新增的一行。
-   * 与 TokenCodeBuilder 共用 OTP 展示组件，但左对齐、宽度铺满。
+   * 与 TokenCodeBuilder 共用 OTP 展示组件，但内容在可用区居中、宽度铺满。
    */
   @Builder
   ExpandedCodeRow() {
@@ -660,14 +660,18 @@ export struct TokenItem {
         if (this.Config.TokenType == otpType.HOTP) {
           // HOTP 保持现状：当前码在上，计数器与下一个码在下，不参与「当前 → 下一个」布局。
           Row() {
-            this.CurrentTokenCode()
+            Row() {
+              this.CurrentTokenCode()
+            }
+              .gesture(
+                LongPressGesture()
+                  .onAction(() => {
+                    copyText(this.TokenNumber, `token ${this.TokenNumber} `+ this.getUIContext().getHostContext()?.resourceManager.getStringSync($r('app.string.token_copied').id));
+                  })
+              )
           }
-            .gesture(
-              LongPressGesture()
-                .onAction(() => {
-                  copyText(this.TokenNumber, `token ${this.TokenNumber} `+ this.getUIContext().getHostContext()?.resourceManager.getStringSync($r('app.string.token_copied').id));
-                })
-            )
+          .width('100%')
+          .justifyContent(FlexAlign.Center)
           Row() {
             Text(this.TokenCounter + (this.token_preference.app_appearance_show_next_token_enable ? ":" : ""))
               .textAlign(TextAlign.Start)
@@ -679,6 +683,8 @@ export struct TokenItem {
               this.NextTokenCode()
             }
           }
+          .width('100%')
+          .justifyContent(FlexAlign.Center)
         } else {
           Row({ space: 8 }) {
             Row() {
@@ -696,6 +702,8 @@ export struct TokenItem {
               this.InlineNextTokenCode()
             }
           }
+          .width('100%')
+          .justifyContent(FlexAlign.Center)
           .alignItems(VerticalAlign.Center)
         }
         if (this.Config.TokenType !== otpType.HOTP && this.Config.TokenType !== otpType.NFC_external &&
@@ -710,7 +718,7 @@ export struct TokenItem {
         }
       }
       .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
+      .alignItems(HorizontalAlign.Center)
       .opacity(this.tokenCodeOpacity)
       .translate({ y: this.tokenCodeOffsetY })
 
