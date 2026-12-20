@@ -1,3 +1,6 @@
+import { UIContext } from '@kit.ArkUI';
+import { common } from '@kit.AbilityKit';
+
 /**
  * SettingStyle — 设置分组列表的统一设计规范
  *
@@ -31,3 +34,36 @@ export const SETTING_DIVIDER_INSET_RIGHT: number = 16;
 export const SETTING_TITLE_INSET_LEFT: number = 16;
 
 export const SETTING_TITLE_INSET_VERTICAL: number = 8;
+
+/**
+ * 设置行图标字号对齐到**整数物理像素**（修复 Issue #229 问题 2 的 SymbolGlyph 锯齿）。
+ *
+ * SymbolGlyph 的 fontSize 单位是 fp：实际 px = fp × 屏幕密度 × 字体缩放。
+ * 例如 20fp 在 1.896 px/vp 的 PC 屏上等于 37.92px，字形被光栅化在非整数像素网格上，
+ * 曲线边缘出现锯齿（审核实测锯齿值 92~104，阈值 90）。
+ * 这里把目标 px 四舍五入到整数（38px）后再按当前密度/字体缩放换算回 fp，
+ * 字形按整数像素渲染，同时保持声明的 vp 尺寸不变（仍是 20vp 量级）。
+ *
+ * 取不到密度等异常场景直接回退为原字号，不影响布局。
+ */
+/** 纯函数：按屏幕密度与字体缩放，把 fp 字号对齐到整数物理像素（见 alignedSymbolFontSize） */
+export function alignSymbolFontSizeToPx(fpSize: number, density: number, fontScale: number): number {
+  if (!(fpSize > 0) || !(density > 0)) {
+    return fpSize;
+  }
+  const scale: number = fontScale > 0 ? fontScale : 1;
+  const pxPerFp: number = density * scale;
+  const px: number = Math.max(1, Math.round(fpSize * pxPerFp));
+  return px / pxPerFp;
+}
+
+export function alignedSymbolFontSize(uiContext: UIContext, fpSize: number = 20): number {
+  try {
+    const density: number = uiContext.vp2px(1);
+    const host: common.UIAbilityContext | undefined = uiContext.getHostContext() as common.UIAbilityContext | undefined;
+    const rawScale: number = host?.config?.fontSizeScale ?? 1;
+    return alignSymbolFontSizeToPx(fpSize, density, rawScale);
+  } catch (_) {
+    return fpSize;
+  }
+}

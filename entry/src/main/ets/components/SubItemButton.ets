@@ -1,5 +1,5 @@
 import { LengthMetrics } from '@kit.ArkUI';
-import { SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
+import { alignedSymbolFontSize, SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
 
 @Preview
 @ComponentV2
@@ -27,7 +27,7 @@ export struct SubItemButton {
                 .supportSvg2(true)
             } else {
               SymbolGlyph(this.symbol)
-                .fontSize(LengthMetrics.vp(20).value)
+                .fontSize(alignedSymbolFontSize(this.getUIContext(), 20))
                 .fontWeight(FontWeight.Medium)
                 .fontColor([
                   this.selected ? $r('sys.color.interactive_active') : $r('app.color.str_main')
