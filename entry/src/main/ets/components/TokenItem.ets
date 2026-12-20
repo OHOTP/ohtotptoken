@@ -651,11 +651,11 @@ export struct TokenItem {
 
   /**
    * 安全隐藏模式的展开区：整卡向下增高，验证码与倒计时占满新增的一行。
-   * 与 TokenCodeBuilder 共用 OTP 展示组件，但内容在可用区居中、宽度铺满。
+   * 验证码以整张卡片宽度为基准居中（忽略右侧倒计时环），倒计时环浮于右侧。
    */
   @Builder
   ExpandedCodeRow() {
-    Row({ space: 12 }) {
+    Stack() {
       Column() {
         if (this.Config.TokenType == otpType.HOTP) {
           // HOTP 保持现状：当前码在上，计数器与下一个码在下，不参与「当前 → 下一个」布局。
@@ -717,7 +717,7 @@ export struct TokenItem {
               this.token_progress_color_normal)
         }
       }
-      .layoutWeight(1)
+      .width('100%')
       .alignItems(HorizontalAlign.Center)
       .opacity(this.tokenCodeOpacity)
       .translate({ y: this.tokenCodeOffsetY })
@@ -743,7 +743,7 @@ export struct TokenItem {
       }
     }
     .width('100%')
-    .alignItems(VerticalAlign.Center)
+    .alignContent(Alignment.End)
     .padding({
       left: $r('sys.float.ohos_id_text_overlay_menu_button_padding_left'),
       right: $r('sys.float.ohos_id_text_overlay_menu_button_padding_right'),
