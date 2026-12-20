@@ -285,7 +285,7 @@ export struct BackupAndMigrationSheet {
     try {
       const id = await this.getUIContext().getPromptAction().openCustomDialog({
         systemMaterial: dialogSystemMaterial(), builder: () => { this.PasswordBuilder(generation, exporting); },
-        autoCancel: true, alignment: DialogAlignment.Top, offset: { dx: 0, dy: 16 },
+        autoCancel: true, alignment: DialogAlignment.Center,
         keyboardAvoidMode: KeyboardAvoidMode.DEFAULT,
         onDidDisappear: () => {
           const next = this.afterPasswordClosed;
