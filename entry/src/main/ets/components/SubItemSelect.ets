@@ -42,8 +42,8 @@ export struct SubItemSelect {
       Row({ space: 12 }) {
         SettingRowText({ title: this.title, description: this.description }).layoutWeight(1)
 
-        // 触发器不挂沉浸材质（内容区非官方允许生效区域）；下拉菜单保持材质。
         Select(this.values.map((val: string | Resource) => {return { value: val as string } as SelectOption }))
+          .systemMaterial(MaterialTheme.systemMaterial(true))
           .enabled(!this.disable)
           .value(this.values[this.selected])
           .selected(this.selected)

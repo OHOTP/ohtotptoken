@@ -114,7 +114,6 @@ function TokenAddMenuBuilder(host: Index) {
       })
       .accessibilityText($r('app.string.menu_add_nfc_read'))
   }
-  .systemMaterial(dialogSystemMaterial())
 }
 
 @Builder
@@ -142,7 +141,6 @@ function TokenActionsMenuBuilder(host: Index) {
   .width(host.getTokenActionsMenuWidth())
   // 使用原生内嵌展开，让添加和排序选项在各自入口下方显示。
   .subMenuExpandingMode(SubMenuExpandingMode.EMBEDDED_EXPAND)
-  .systemMaterial(dialogSystemMaterial())
 }
 
 @Builder
@@ -184,7 +182,6 @@ function TokenSortMenuBuilder(host: Index) {
       })
       .accessibilityText($r('app.string.menu_token_sort_token_name_descending'))
   }
-  .systemMaterial(dialogSystemMaterial())
 }
 
 @Entry
@@ -1134,7 +1131,9 @@ struct Index {
     const promptAction = uiContext.getPromptAction();
     const contentNode = new ComponentContent(uiContext, wrapBuilder(TokenActionsMenuBuilder), this);
     try {
-      promptAction.openMenu(contentNode, { id: this.sortTokenMenuTargetId }, {});
+      promptAction.openMenu(contentNode, { id: this.sortTokenMenuTargetId }, {
+        systemMaterial: dialogSystemMaterial()
+      });
     } catch (error) {
       const err = error as BusinessError;
       hilog.error(err.code, 'Index', `openTokenSortMenu failed: ${err.message}`);
