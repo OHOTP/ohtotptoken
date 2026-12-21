@@ -444,7 +444,6 @@ export struct ShowCloudSyncDetailsPage {
             }
           }
         }
-        .chainAnimation(AppPreference.getPreference(PREF_KEYS.APPEARANCE_CHAIN_ANIMATION_ENABLE) as boolean)
         .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true }).scrollBar(BarState.Off)
         .backgroundColor(this.pageBackground()).width('100%').height('100%')
         .padding({ left: 16, right: 16 }).contentEndOffset(this.window.AvoidBottomHeight + 24)

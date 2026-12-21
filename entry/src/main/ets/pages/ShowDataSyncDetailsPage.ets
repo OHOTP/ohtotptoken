@@ -115,7 +115,6 @@ export struct ShowDataSyncDetailsPage {
                 .padding({ left: SETTING_PAGE_INSET, right: SETTING_PAGE_INSET })
 
               }
-              .chainAnimation(AppPreference.getPreference(PREF_KEYS.APPEARANCE_CHAIN_ANIMATION_ENABLE) as boolean)
               .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
               .scrollBar(BarState.Off)
               .backgroundColor($r('app.color.window_background'))

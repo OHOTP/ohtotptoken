@@ -615,7 +615,6 @@ export struct AppearancePage {
               .height(this.window.AvoidBottomHeight + 56) // 56: navigation_height
           }
           .layoutWeight(1)
-          .chainAnimation(this.token_preference.app_appearance_chain_animation_enable)
           .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
           .scrollBar(BarState.Off)
 

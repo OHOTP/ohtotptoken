@@ -1,10 +1,10 @@
 import { AppStorageV2 } from '@kit.ArkUI';
 import { HdsNavDestination, HdsNavDestinationTitleMode, ScrollEffectType } from '@kit.UIDesignKit';
 import {
-  AppPreference, AppWindowInfo, CloudBackupActionResult, CloudBackupDiagnostics, CloudBackupFailureReason,
+  AppWindowInfo, CloudBackupActionResult, CloudBackupDiagnostics, CloudBackupFailureReason,
   CloudBackupIdentityStatus, CloudBackupManager, CloudBackupMetadataStatus, CloudBackupRecord,
   CommonConstants, DeviceInfoHelper, DiagnosticKind, DiagnosticReason, DiagnosticResult, DiagnosticStage,
-  DiagnosticUiAction, dialogSystemMaterial, PREF_KEYS, showSnackBar, SnackBarNotifyType
+  DiagnosticUiAction, dialogSystemMaterial, showSnackBar, SnackBarNotifyType
 } from 'common';
 import { MaterialSheetStyle } from '../components/MaterialSheetStyle';
 import { MaterialTheme } from '../components/MaterialTheme';
@@ -319,7 +319,6 @@ export struct ShowCloudBackupHistoryPage {
             .alignItems(HorizontalAlign.Start).width('100%').padding({ top: 12, bottom: 16 })
           }
         }
-        .chainAnimation(AppPreference.getPreference(PREF_KEYS.APPEARANCE_CHAIN_ANIMATION_ENABLE) as boolean)
         .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         .scrollBar(BarState.Off)
         .backgroundColor(this.pageBackground())

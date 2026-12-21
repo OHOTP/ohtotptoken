@@ -12,7 +12,7 @@ import lazy { AgreementSheet } from '../pages/setting/AgreementSheet'
 import lazy { AboutSheet } from '../pages/setting/AboutSheet'
 import lazy { FeedbackSheet } from '../pages/setting/FeedbackSheet'
 import { showSnackBar, SnackBarNotifyType } from 'common';
-import { AppPreference, AppWindowInfo, TokenPreference, EVENT_NAMES, PREF_KEYS, ROUTE_NAMES } from 'common';
+import { AppPreference, AppWindowInfo, EVENT_NAMES, PREF_KEYS, ROUTE_NAMES } from 'common';
 import { AppStorageV2 } from '@kit.ArkUI';
 import { HdsNavigation, HdsNavigationTitleMode, ScrollEffectType } from '@kit.UIDesignKit';
 import lazy { HuaweiAccountManager, HuaweiUserInfo, HuaweiAccountLoginError } from 'common';
@@ -67,7 +67,6 @@ export struct SheetCoordinator {
   @Local isHuaweiLoggedIn: boolean = false;
   @Local huaweiUser: HuaweiUserInfo | null = null;
   @Local debug_mode_is_on: boolean = AppPreference.getPreference(PREF_KEYS.DEBUG_MODE_ON) as boolean;
-  @Local token_preference: TokenPreference = AppStorageV2.connect(TokenPreference) as TokenPreference;
   @Local window: AppWindowInfo = AppStorageV2.connect(AppWindowInfo) as AppWindowInfo;
 
   private appCtx: common.UIAbilityContext = AppStorage.get('appContext') as common.UIAbilityContext;
@@ -690,7 +689,6 @@ export struct SheetCoordinator {
     .clip(false)
     // 宽屏使用侧边页签，无需再为底部 HdsTabs 预留 80vp。
     .contentEndOffset((this.wideMode ? 16 : 80) + this.bottomAvoidHeight)
-    .chainAnimation(this.token_preference.app_appearance_chain_animation_enable)
     .width('100%')
     .height('100%')
     .scrollBar(BarState.Off)
