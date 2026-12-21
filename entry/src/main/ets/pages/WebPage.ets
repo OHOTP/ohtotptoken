@@ -35,19 +35,27 @@ export struct WebPage {
   @Param pageParams: WebPageParams = new WebPageParams('', '');
   /** 是否以全屏路由方式打开（见组件注释） */
   @Param fullScreen: boolean = false;
+  @Param isAgreement: boolean = false;
+  private agreementScroller: Scroller = new Scroller();
   @Local webViewController: webview.WebviewController = new webview.WebviewController();
 
   @Builder
   WebContent() {
-    Web({ controller: this.webViewController, src: this.pageParams.url })
+    Web({
+      controller: this.webViewController,
+      src: this.pageParams.url,
+      renderMode: this.isAgreement ? RenderMode.SYNC_RENDER : RenderMode.ASYNC_RENDER
+    })
+      .layoutMode(this.isAgreement ? WebLayoutMode.FIT_CONTENT : WebLayoutMode.NONE)
+      .overScrollMode(this.isAgreement ? OverScrollMode.NEVER : undefined)
       .darkMode(WebDarkMode.Auto)
       .domStorageAccess(true)
-      .zoomAccess(true)
+      .zoomAccess(!this.isAgreement)
       .mixedMode(MixedMode.All)
       .cacheMode(CacheMode.Default)
       .javaScriptAccess(true)
       .width(CommonConstants.FULL_PERCENT)
-      .height(CommonConstants.FULL_PERCENT)
+      .height(this.isAgreement ? undefined : CommonConstants.FULL_PERCENT)
   }
 
   /** 全屏路由：标题栏参与布局（内容从标题栏下方开始），底部避让导航条 */
@@ -110,9 +118,22 @@ export struct WebPage {
   EmbeddedLayout() {
     HdsNavDestination() {
       PageScaffold() {
-        this.WebContent()
+        if (this.isAgreement) {
+          // 协议正文按网页高度展开，由原生 Scroll 驱动标题栏模糊。
+          Scroll(this.agreementScroller) {
+            this.WebContent()
+          }
+          .width('100%')
+          .height('100%')
+          .align(Alignment.Top)
+          .clip(false)
+          .scrollBar(BarState.Off)
+        } else {
+          this.WebContent()
+        }
       }
     }
+    .bindToScrollable(this.isAgreement ? [this.agreementScroller] : [])
     .titleMode(HdsNavDestinationTitleMode.MODAL)
     .titleBar({
       enableComponentSafeArea: true,
@@ -128,6 +149,10 @@ export struct WebPage {
           },
         },
         scrollEffectStyle: MaterialTheme.navigationScrollStyle(),
+        scrollEffectOpts: this.isAgreement ? {
+          enableScrollEffect: true,
+          scrollEffectType: this.scrollEffectType
+        } : undefined,
         systemMaterialEffect: {
           materialType: MaterialTheme.hdsMaterialType(),
           materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE

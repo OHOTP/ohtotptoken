@@ -23,7 +23,7 @@ export struct AgreementSheet {
   @Builder
   navDestinationBuilder(name: string, param: Object) {
     if (name === ROUTE_NAMES.WebPage) {
-      WebPage({ scrollEffectType: this.scrollEffectType, pageParams: param as WebPageParams })
+      WebPage({ scrollEffectType: this.scrollEffectType, pageParams: param as WebPageParams, isAgreement: true })
     }
   }
 
