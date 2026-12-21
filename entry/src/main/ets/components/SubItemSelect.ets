@@ -43,7 +43,7 @@ export struct SubItemSelect {
         SettingRowText({ title: this.title, description: this.description }).layoutWeight(1)
 
         Select(this.values.map((val: string | Resource) => {return { value: val as string } as SelectOption }))
-          .systemMaterial(MaterialTheme.systemMaterial(true))
+          .systemMaterial(MaterialTheme.systemMaterial('control'))
           .enabled(!this.disable)
           .value(this.values[this.selected])
           .selected(this.selected)

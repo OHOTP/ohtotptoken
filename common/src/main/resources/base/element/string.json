@@ -1913,7 +1913,11 @@
     },
     {
       "name": "setting_immersive_style_desc",
-      "value": "Adjust translucency."
+      "value": "Use each component’s default thickness or choose one thickness for all."
+    },
+    {
+      "name": "setting_immersive_style_default",
+      "value": "Component default"
     },
     {
       "name": "setting_immersive_style_ultra_thin",

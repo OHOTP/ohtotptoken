@@ -1901,7 +1901,11 @@
     },
     {
       "name": "setting_immersive_style_desc",
-      "value": "调节通透程度。"
+      "value": "按组件使用推荐厚度，或统一指定厚度。"
+    },
+    {
+      "name": "setting_immersive_style_default",
+      "value": "按组件默认"
     },
     {
       "name": "setting_immersive_style_ultra_thin",

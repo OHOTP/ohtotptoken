@@ -161,7 +161,7 @@ export struct BackupAndMigrationSheet {
     if (generation === undefined) { return; }
     try {
       this.getUIContext().getPromptAction().showActionMenu({
-        systemMaterial: dialogSystemMaterial(), title: $r('app.string.setting_backup_output'),
+        systemMaterial: dialogSystemMaterial('overlay'), title: $r('app.string.setting_backup_output'),
         buttons: [
           { text: $r('app.string.setting_backup_type_enc'), color: $r('sys.color.font_primary') },
           { text: $r('app.string.setting_backup_type_default'), color: $r('sys.color.font_primary') }

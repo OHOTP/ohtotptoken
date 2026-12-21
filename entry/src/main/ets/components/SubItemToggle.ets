@@ -1,5 +1,6 @@
 import { SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_DESCRIPTION_HEIGHT } from './SettingStyle';
 import { SettingRowText } from './SettingRowText';
+import { MaterialTheme } from './MaterialTheme';
 
 @Preview
 @ComponentV2
@@ -16,6 +17,7 @@ export struct SubItemToggle {
       SettingRowText({ title: this.title, description: this.description, descriptionColor: this.descriptionColor })
         .layoutWeight(1)
       Toggle({ type: ToggleType.Switch, isOn: this.isOn })
+        .systemMaterial(MaterialTheme.systemMaterial('control'))
         .id('ToggleSwitch')
         .width(36)
         .height(20)

@@ -46,7 +46,7 @@ export struct SubItemEnumSelect {
         Select(this.options.map((option: EnumSelectOption) => {
           return { value: option.label as string } as SelectOption;
         }))
-          .systemMaterial(MaterialTheme.systemMaterial(true))
+          .systemMaterial(MaterialTheme.systemMaterial('control'))
           .enabled(!this.disable)
           .value(this.options.find((opt: EnumSelectOption) => opt.value === this.selected)?.label as string ?? '')
           .selected(this.options.findIndex((opt: EnumSelectOption) => opt.value === this.selected))

@@ -28,6 +28,7 @@ export struct TokenGroupSelect {
         .value(this.selectedIndex === 0 ? $r('app.string.token_group_ungrouped') :
           this.state.groups[this.selectedIndex - 1].name)
         .onSelect((index: number) => this.onChange(index === 0 ? '' : this.state.groups[index - 1].id))
+        .systemMaterial(MaterialTheme.systemMaterial('control'))
         .menuSystemMaterial(MaterialTheme.systemMaterial())
     }
     .width('100%')

@@ -1901,7 +1901,11 @@
     },
     {
       "name": "setting_immersive_style_desc",
-      "value": "調整通透程度。"
+      "value": "依元件使用建議厚度，或統一指定厚度。"
+    },
+    {
+      "name": "setting_immersive_style_default",
+      "value": "依元件預設"
     },
     {
       "name": "setting_immersive_style_ultra_thin",

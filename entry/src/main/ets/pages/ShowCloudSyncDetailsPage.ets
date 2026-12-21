@@ -578,7 +578,7 @@ export struct ShowCloudSyncDetailsPage {
     this.confirmationOpen = true;
     try {
       this.getUIContext().getPromptAction().showActionMenu({
-        systemMaterial: dialogSystemMaterial(), title: $r('app.string.cloud_sync_clear_storage_confirm'),
+        systemMaterial: dialogSystemMaterial('overlay'), title: $r('app.string.cloud_sync_clear_storage_confirm'),
         buttons: [
           { text: $r('app.string.cloud_sync_clear_device'), color: $r('sys.color.ohos_id_color_warning') },
           { text: $r('app.string.cloud_sync_clear_device_name'), color: $r('sys.color.ohos_id_color_warning') },

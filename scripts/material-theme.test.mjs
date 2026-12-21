@@ -10,12 +10,13 @@ const source = readFileSync(new URL('../entry/src/main/ets/components/MaterialTh
   .replace('export class MaterialTheme', 'class MaterialTheme');
 const code = stripTypeScriptTypes(source) + '\nMaterialTheme;';
 const styles = { ULTRA_THIN: 0, THIN: 1, REGULAR: 2, THICK: 3, ULTRA_THICK: 4 };
+const componentDefault = 5;
 
 function fixture(api = 26, hdsLevel = 'ADAPTIVE') {
   // Keep aligned with MaterialPreference defaults in common/utils/AppPreference.ets.
   const preference = {
     app_appearance_immersive_enable: true,
-    app_appearance_immersive_style: styles.REGULAR,
+    app_appearance_immersive_style: componentDefault,
     app_appearance_immersive_interactive: true,
     app_appearance_immersive_light_effect: true,
     app_appearance_material_shadow: true,
@@ -30,7 +31,7 @@ function fixture(api = 26, hdsLevel = 'ADAPTIVE') {
   };
   const theme = runInNewContext(code, {
     MaterialPreference: class {},
-    SettingImmersiveStyle: styles,
+    SettingImmersiveStyle: { ...styles, COMPONENT_DEFAULT: componentDefault },
     AppStorageV2: { connect: () => preference },
     deviceInfo: { sdkApiVersion: api },
     // Regression: a startup HDS fallback must not veto API 26 native material.
@@ -53,7 +54,7 @@ test('API 26 native material ignores cached startup fallback', () => {
   const { theme } = fixture();
   assert.equal(theme.supportsNativeMaterial(), true);
   assert.equal(theme.isImmersiveEffective(), true);
-  assert.equal(theme.systemMaterial().options.style, styles.REGULAR);
+  assert.equal(theme.systemMaterial().options.style, styles.THICK);
   assert.equal(theme.surfaceBackground('solid'), 'transparent');
 });
 
@@ -61,8 +62,15 @@ test('all five thicknesses follow the current preference', () => {
   const { theme, preference } = fixture();
   for (const value of Object.values(styles)) {
     preference.app_appearance_immersive_style = value;
-    assert.equal(theme.systemMaterial().options.style, value);
+    for (const surface of ['control', 'segment', 'overlay', 'dialog']) {
+      assert.equal(theme.systemMaterial(surface).options.style, value);
+    }
   }
+  preference.app_appearance_immersive_style = componentDefault;
+  assert.equal(theme.systemMaterial('control').options.style, styles.ULTRA_THIN);
+  assert.equal(theme.systemMaterial('segment').options.style, styles.THIN);
+  assert.equal(theme.dialogSystemMaterial('overlay').options.style, styles.THICK);
+  assert.equal(theme.dialogSystemMaterial().options.style, styles.ULTRA_THICK);
 });
 
 test('disable uses empty, then re-enable restores selected thickness', () => {
@@ -89,17 +97,17 @@ test('API 23–25 returns undefined without touching native material symbols', (
 
 test('interactive search material retains light feedback', () => {
   const { theme } = fixture();
-  assert.equal(theme.systemMaterial(true).options.interactive, true);
-  assert.equal(theme.systemMaterial(true).options.lightEffect.color, 0xFFFFFFFF);
+  assert.equal(theme.systemMaterial('control').options.interactive, true);
+  assert.equal(theme.systemMaterial('control').options.lightEffect.color, 0xFFFFFFFF);
   assert.equal(theme.systemMaterial().options.lightEffect, undefined);
 });
 
 test('interactive and light feedback respect disabled preferences', () => {
   const { theme, preference } = fixture();
   preference.app_appearance_immersive_interactive = false;
-  assert.equal(theme.systemMaterial(true).options.interactive, false);
+  assert.equal(theme.systemMaterial('control').options.interactive, false);
   preference.app_appearance_immersive_light_effect = false;
-  assert.equal(theme.systemMaterial(true).options.lightEffect, null);
+  assert.equal(theme.systemMaterial('control').options.lightEffect, null);
   assert.equal(theme.systemMaterial().options.lightEffect, null);
 });
 

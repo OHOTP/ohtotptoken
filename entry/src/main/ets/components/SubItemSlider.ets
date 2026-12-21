@@ -3,6 +3,7 @@ import { AppWindowInfo } from 'common';
 import { AppStorageV2 } from "@kit.ArkUI";
 import { alignedSymbolFontSize, SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_DESCRIPTION_HEIGHT } from './SettingStyle';
 import { SettingRowText } from './SettingRowText';
+import { MaterialTheme } from './MaterialTheme';
 
 export class SliderItem {
   name: ResourceStr = '';
@@ -64,6 +65,7 @@ export struct SubItemSlider {
               max: item.max,
               step: item.step
             })
+              .systemMaterial(MaterialTheme.systemMaterial('control'))
               .width('60%')
               //.enableHapticFeedback(true)
               .showTips(true, this.tips_value[index].toFixed())

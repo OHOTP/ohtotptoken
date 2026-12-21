@@ -1132,7 +1132,7 @@ struct Index {
     const contentNode = new ComponentContent(uiContext, wrapBuilder(TokenActionsMenuBuilder), this);
     try {
       promptAction.openMenu(contentNode, { id: this.sortTokenMenuTargetId }, {
-        systemMaterial: dialogSystemMaterial()
+        systemMaterial: dialogSystemMaterial('overlay')
       });
     } catch (error) {
       const err = error as BusinessError;

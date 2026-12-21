@@ -248,7 +248,7 @@ export struct TokenCardConfigPage {
     if (!this.formId) {
       hilog.error(0, 'TokenCardConfig', 'formId is empty, cannot update card');
       this.getUIContext().getPromptAction().showToast({
-        systemMaterial: dialogSystemMaterial(), message: 'formId为空，无法更新卡片' });
+        systemMaterial: dialogSystemMaterial('overlay'), message: 'formId为空，无法更新卡片' });
       this.pathStack.pop();
       return;
     }
@@ -261,12 +261,12 @@ export struct TokenCardConfigPage {
       await formProvider.updateForm(this.formId, formBindingDataObj);
       hilog.info(0, 'TokenCardConfig', `updateForm success, formId: ${this.formId}`);
       this.getUIContext().getPromptAction().showToast({
-        systemMaterial: dialogSystemMaterial(), message: '卡片更新成功' });
+        systemMaterial: dialogSystemMaterial('overlay'), message: '卡片更新成功' });
     } catch (err) {
       const errMsg = (err as BusinessError).message;
       hilog.error(0, 'TokenCardConfig', `updateForm error: ${errMsg}`);
       this.getUIContext().getPromptAction().showToast({
-        systemMaterial: dialogSystemMaterial(), message: `卡片更新失败: ${errMsg}` });
+        systemMaterial: dialogSystemMaterial('overlay'), message: `卡片更新失败: ${errMsg}` });
     }
 
     this.pathStack.pop();

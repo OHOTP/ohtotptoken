@@ -813,6 +813,7 @@ export struct TokenItem {
       .borderRadius(this.token_preference.app_appearance_item_radius)
       .clip(this.hdsCardMode)
       .bindContextMenuWithResponse(this.TokenRightCtxMenu, {
+        systemMaterial: MaterialTheme.systemMaterial(),
         // 官方 hoverScale 仅在 LongPress + CustomBuilder 预览中提供原组件截图到
         // 扩展预览的一镜到底变形；右键触发会忽略 preview 并显示箭头。
         preview: this.TokenMenuPreview,
@@ -1061,7 +1062,6 @@ export struct TokenItem {
           .onClick(() => this.requestGroupMove(group.id))
       }, (group: TokenGroup) => group.id)
     }
-    .systemMaterial(dialogSystemMaterial())
   }
 
   private requestGroupMove(id: string): void {
@@ -1169,6 +1169,5 @@ export struct TokenItem {
         .contentFontColor(Color.Red)
         .accessibilityText($r('app.string.token_right_menu_delete'))
     }
-    .systemMaterial(MaterialTheme.systemMaterial())
   }
 }
