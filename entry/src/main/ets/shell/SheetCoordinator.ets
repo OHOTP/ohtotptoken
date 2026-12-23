@@ -12,7 +12,7 @@ import lazy { AgreementSheet } from '../pages/setting/AgreementSheet'
 import lazy { AboutSheet } from '../pages/setting/AboutSheet'
 import lazy { FeedbackSheet } from '../pages/setting/FeedbackSheet'
 import { showSnackBar, SnackBarNotifyType } from 'common';
-import { AppPreference, AppWindowInfo, TokenPreference, EVENT_NAMES, PREF_KEYS, ROUTE_NAMES } from 'common';
+import { AppPreference, AppWindowInfo, EVENT_NAMES, PREF_KEYS, ROUTE_NAMES } from 'common';
 import { AppStorageV2 } from '@kit.ArkUI';
 import { HdsNavigation, HdsNavigationTitleMode, ScrollEffectType } from '@kit.UIDesignKit';
 import lazy { HuaweiAccountManager, HuaweiUserInfo, HuaweiAccountLoginError } from 'common';
@@ -67,7 +67,6 @@ export struct SheetCoordinator {
   @Local isHuaweiLoggedIn: boolean = false;
   @Local huaweiUser: HuaweiUserInfo | null = null;
   @Local debug_mode_is_on: boolean = AppPreference.getPreference(PREF_KEYS.DEBUG_MODE_ON) as boolean;
-  @Local token_preference: TokenPreference = AppStorageV2.connect(TokenPreference) as TokenPreference;
   @Local window: AppWindowInfo = AppStorageV2.connect(AppWindowInfo) as AppWindowInfo;
 
   private appCtx: common.UIAbilityContext = AppStorage.get('appContext') as common.UIAbilityContext;
@@ -167,9 +166,8 @@ export struct SheetCoordinator {
       title: $r('app.string.huawei_account_logout_confirm_title'),
       message: msg,
       autoCancel: true,
-      alignment: DialogAlignment.Bottom,
+      alignment: DialogAlignment.Center,
       gridCount: 4,
-      offset: { dx: 0, dy: -20 },
       buttonDirection: DialogButtonDirection.HORIZONTAL,
       buttons: [
         {
@@ -444,7 +442,7 @@ export struct SheetCoordinator {
 
   @Builder
   SettingEntryList() {
-    List({ space: 10, scroller: this.scroller }) {
+    List({ space: 16, scroller: this.scroller }) {
       // 华为账号登录卡片：与设置子项共用 SettingItem 分组卡片表面
       ListItem() {
         SettingItem({ title: '' }) {
@@ -556,7 +554,7 @@ export struct SheetCoordinator {
               this.backupSheetOptions())
 
           // 左侧跳过行边距 16vp、图标 20vp 和图文间距 10vp，与标题对齐。
-          SubItemDivider({ insetLeft: 46 })
+          SubItemDivider({ hasIcon: true })
 
           SubItemButton({
             symbol: $r('sys.symbol.link'),
@@ -594,7 +592,7 @@ export struct SheetCoordinator {
             .bindSheet($$this.isSafetySheetVisible, this.SecuritySheetBuilder(false),
               MaterialSheetStyle.options())
 
-          SubItemDivider({ insetLeft: 46 })
+          SubItemDivider({ hasIcon: true })
 
           SubItemButton({
             symbol: $r('sys.symbol.chevron_up_2_circle'),
@@ -612,7 +610,7 @@ export struct SheetCoordinator {
               MaterialSheetStyle.options())
 
           if (this.debug_mode_is_on) {
-            SubItemDivider({ insetLeft: 46 })
+            SubItemDivider({ hasIcon: true })
 
             SubItemButton({
               symbol: $r('sys.symbol.wrench_and_screwdriver'),
@@ -651,7 +649,7 @@ export struct SheetCoordinator {
             .bindSheet($$this.isAgreementSheetVisible, this.AgreementSheetBuilder(false),
               MaterialSheetStyle.options())
 
-          SubItemDivider({ insetLeft: 46 })
+          SubItemDivider({ hasIcon: true })
 
           SubItemButton({
             symbol: $r('sys.symbol.envelope'),
@@ -668,7 +666,7 @@ export struct SheetCoordinator {
             .bindSheet($$this.isFeedbackSheetVisible, this.FeedbackSheetBuilder(false),
               MaterialSheetStyle.options())
 
-          SubItemDivider({ insetLeft: 46 })
+          SubItemDivider({ hasIcon: true })
 
           SubItemButton({
             symbol: $r('sys.symbol.info_circle'),
@@ -691,7 +689,6 @@ export struct SheetCoordinator {
     .clip(false)
     // 宽屏使用侧边页签，无需再为底部 HdsTabs 预留 80vp。
     .contentEndOffset((this.wideMode ? 16 : 80) + this.bottomAvoidHeight)
-    .chainAnimation(this.token_preference.app_appearance_chain_animation_enable)
     .width('100%')
     .height('100%')
     .scrollBar(BarState.Off)

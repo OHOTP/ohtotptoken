@@ -1,5 +1,6 @@
 import { MaterialTheme } from './MaterialTheme';
-import { alignedSymbolFontSize, SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
+import { SETTING_ROW_DESCRIPTION_HEIGHT, SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING } from './SettingStyle';
+import { SettingRowText } from './SettingRowText';
 
 /**
  * 基础选择组件
@@ -33,52 +34,16 @@ export struct SubItemSelect {
   @Require @Param selected: number = 0;
   /** 是否禁用选择 */
   @Param disable: boolean = false;
-  /** 图标资源 */
-  @Param icon: Resource | undefined = undefined;
   /** 描述文本，支持字符串或资源引用 */
   @Param description: string  | Resource = '';
 
   build() {
     Column() {
       Row({ space: 12 }) {
-        Column({ space: 4 }) {
-          Row({ space: 10 }) {
-            if (this.icon != undefined) {
-              SymbolGlyph(this.icon)
-                .fontSize(alignedSymbolFontSize(this.getUIContext(), 20))
-                .fontWeight(FontWeight.Medium)
-                .fontColor([$r('app.color.str_main')])
-            }
-            Text(this.title)
-              .fontSize($r('sys.float.ohos_id_text_size_body1'))
-              .fontColor($r('sys.color.ohos_id_color_text_primary'))
-              .fontWeight(FontWeight.Regular)
-              .textAlign(TextAlign.Start)
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .layoutWeight(1)
-          }
-          .width('100%')
-          .alignItems(VerticalAlign.Center)
-          if (this.description != '') {
-            Text(this.description)
-              .width('100%')
-              .padding({ left: this.icon !== undefined ? SETTING_ROW_ICON_OFFSET : 0 })
-              .fontSize($r('sys.float.ohos_id_text_size_body2'))
-              .fontColor($r('sys.color.ohos_id_color_text_secondary'))
-              .fontWeight(FontWeight.Regular)
-              .fontFamily('HarmonyHeiTi')
-              .lineHeight(19)
-              .textAlign(TextAlign.Start)
-              .maxLines(2)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-          }
-        }
-        .layoutWeight(1)
-        .alignItems(HorizontalAlign.Start)
+        SettingRowText({ title: this.title, description: this.description }).layoutWeight(1)
 
-        // 触发器不挂沉浸材质（内容区非官方允许生效区域）；下拉菜单保持材质。
         Select(this.values.map((val: string | Resource) => {return { value: val as string } as SelectOption }))
+          .systemMaterial(MaterialTheme.systemMaterial('control'))
           .enabled(!this.disable)
           .value(this.values[this.selected])
           .selected(this.selected)
@@ -91,7 +56,7 @@ export struct SubItemSelect {
       .alignItems(VerticalAlign.Center)
     }
     .padding(SETTING_ROW_PADDING)
-    .constraintSize({ minHeight: SETTING_ROW_MIN_HEIGHT })
+    .constraintSize({ minHeight: this.description === '' ? SETTING_ROW_MIN_HEIGHT : SETTING_ROW_DESCRIPTION_HEIGHT })
     .justifyContent(FlexAlign.Center)
   }
 }

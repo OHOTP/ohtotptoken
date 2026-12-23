@@ -1,10 +1,10 @@
 {
   "string": [
     { "name": "local_backup_plain_warning", "value": "Anyone who obtains this unencrypted file can read your token secrets and generate verification codes. Keep it private and store it securely." },
-    { "name": "local_backup_migration_warning", "value": "This unencrypted text contains OTP URIs and token secrets. It is for migration to a compatible authenticator, not a full backup: groups and app settings are not included, and some token features may not be supported by the recipient." },
+    { "name": "local_backup_migration_warning", "value": "This file contains token secrets in plain text. Keep it secure. Back up groups and app settings separately, and check your codes after migration." },
     { "name": "local_backup_export_anyway", "value": "Export anyway" },
     { "name": "local_backup_password_notice", "value": "Restoring this backup requires the original password. The app cannot recover it. Keep the password safe." },
-    { "name": "local_backup_password_original", "value": "Enter the original backup password. A legacy file is only a candidate until decryption and validation succeed." },
+    { "name": "local_backup_password_original", "value": "Enter the password you set when creating this backup." },
     { "name": "local_backup_password_failed", "value": "Incorrect password or damaged backup. Try again or cancel." },
     { "name": "local_backup_processing", "value": "Processing backup… Please wait." },
     { "name": "local_backup_saving", "value": "Saving file…" },
@@ -12,19 +12,19 @@
     { "name": "local_backup_prepare_failed", "value": "Could not prepare the backup. Please try again." },
     { "name": "local_backup_picker_failed", "value": "Could not select a file or location. Please try again." },
     { "name": "local_backup_read_failed", "value": "Could not finish reading the file. Check access and try again." },
-    { "name": "local_backup_save_incomplete", "value": "Save did not complete. The target file may be incomplete; check it before retrying. No file was automatically deleted or restored." },
+    { "name": "local_backup_save_incomplete", "value": "Saving stopped. The file may be incomplete. Check it before trying again." },
     { "name": "local_backup_unsupported", "value": "This is not a supported local backup, or its contents are invalid. Use an original app backup. Legacy password backups without a header must keep the .bak extension." },
     { "name": "local_backup_migration_title", "value": "Migration file selected" },
-    { "name": "local_backup_migration_redirect", "value": "This contains OTP URIs, not a full backup. Open URI import and select the file there. Nothing has been imported; the content will not be forwarded automatically." },
+    { "name": "local_backup_migration_redirect", "value": "This file contains OTP URIs. Select it again in URI import." },
     { "name": "local_backup_open_uri", "value": "Open URI import" },
     { "name": "local_backup_summary_title", "value": "Confirm backup import" },
-    { "name": "local_backup_summary_plain", "value": "%d unique tokens; %d mergeable groups. Protection: unencrypted.\n\nExisting tokens will not be cleared. Matching token identifiers update their contents while preserving existing favorites and order. Groups merge by identifier, keeping local records." },
-    { "name": "local_backup_summary_encrypted", "value": "%d unique tokens; %d mergeable groups. Protection: password.\n\nExisting tokens will not be cleared. Matching token identifiers update their contents while preserving existing favorites and order. Groups merge by identifier, keeping local records." },
+    { "name": "local_backup_summary_plain", "value": "%d tokens, %d groups (unencrypted).\n\nItems are merged by ID. Matching tokens are updated. Favorites, order and local groups are preserved." },
+    { "name": "local_backup_summary_encrypted", "value": "%d tokens, %d groups (password protected).\n\nItems are merged by ID. Matching tokens are updated. Favorites, order and local groups are preserved." },
     { "name": "local_backup_import_confirm", "value": "Import these tokens" },
-    { "name": "local_backup_import_incomplete", "value": "Import did not complete. Some groups or tokens may already have been updated. Check your data before retrying; changes have not been rolled back automatically." },
+    { "name": "local_backup_import_incomplete", "value": "Import stopped. Check which groups or tokens were updated before trying again." },
     { "name": "local_backup_export_description", "value": "Save an app backup, with or without a password" },
     { "name": "local_backup_import_description", "value": "Read an app backup and review a summary before importing" },
-    { "name": "local_backup_migration_description", "value": "Export unencrypted OTP URIs for compatible authenticators; not a full backup" },
+    { "name": "local_backup_migration_description", "value": "Export plain-text OTP URIs for a compatible authenticator" },
     { "name": "token_batch_import_title", "value": "Importing tokens" },
     { "name": "token_batch_delete_title", "value": "Deleting tokens" },
     { "name": "token_batch_favorite_title", "value": "Updating favorites" },
@@ -48,7 +48,7 @@
     { "name": "token_multi_deselect_all", "value": "Deselect all" },
     { "name": "token_multi_delete_title", "value": "Delete %d selected tokens?" },
     { "name": "token_multi_success", "value": "Processed %d tokens" },
-    { "name": "token_multi_failed", "value": "%d tokens could not be processed. Try again. NFC session tokens cannot be favorited or grouped." },
+    { "name": "token_multi_failed", "value": "Could not process %d tokens. Try again." },
     {
       "name": "module_desc",
       "value": "Time-based One-Time Password Token"
@@ -207,7 +207,7 @@
     },
     {
       "name": "steam_login_password_hint",
-      "value": "Your password is encrypted with Steam's public key and is never stored on this device."
+      "value": "Your password is encrypted with Steam’s public key and never saved on this device."
     },
     {
       "name": "steam_login_action",
@@ -795,7 +795,7 @@
     },
     {
       "name": "data_rdb_sync_des",
-      "value": "Data will be synced to other devices logged into your Huawei account in the same network. Only token data is synced; icon packs and preferences are not included."
+      "value": "Sync only tokens to devices on the same network signed in to the same HUAWEI ID."
     },
     {
       "name": "data_rdb_cloud_sync",
@@ -819,7 +819,7 @@
     },
     {
       "name": "cloud_sync_status_hint",
-      "value": "Backup data is stored in Huawei Cloud space, not on this app's servers. Syncing may take some time, please wait patiently. Please ensure Huawei Cloud is enabled and has sufficient storage. You also need to enable the cloud switch for this app in Settings > Cloud > Apps using cloud."
+      "value": "Backups are stored in HUAWEI Cloud. Check available storage and enable this app in Settings > Cloud > Apps using Cloud."
     },
     {
       "name": "cloud_sync_open_cloud_space",
@@ -891,11 +891,11 @@
     },
     {
       "name": "cloud_sync_clear_storage_success",
-      "value": "Backup deletion submitted; cloud sync is pending"
+      "value": "Deletion requested. Cloud sync pending."
     },
     {
       "name": "cloud_sync_clear_storage_failed",
-      "value": "Some backups could not be cleared. Retry the same scope; cloud completion is not confirmed."
+      "value": "Some backups could not be removed. Retry with the same selection."
     },
     {
       "name": "cloud_backup_unknown_device",
@@ -951,7 +951,7 @@
     },
     {
       "name": "cloud_backup_restore_empty_msg",
-      "value": "This backup contains no tokens. Restoring will not add any tokens, and your local tokens will not be deleted. Continue?"
+      "value": "This backup has no tokens. Restore it anyway?"
     },
     {
       "name": "cloud_backup_restore_success_count",
@@ -967,11 +967,11 @@
     },
     {
       "name": "cloud_backup_delete_confirm_msg",
-      "value": "Delete the backup from %s? Only this selected backup in the current account will be deleted. Local tokens and other backups will not be deleted. This cannot be undone."
+      "value": "Delete the cloud backup from %s? Local tokens will be kept. This cannot be undone."
     },
     {
       "name": "cloud_backup_delete_success",
-      "value": "Backup deletion submitted; cloud sync is pending"
+      "value": "Deletion requested. Cloud sync pending."
     },
     {
       "name": "cloud_backup_delete_failed",
@@ -987,7 +987,7 @@
     },
     {
       "name": "data_kv_sync_manual_des",
-      "value": "Sync all tokens to other devices (icon packs excluded)"
+      "value": "Sync all tokens to other devices"
     },
     {
       "name": "cloud_backup_manual",
@@ -995,7 +995,7 @@
     },
     {
       "name": "cloud_backup_manual_des",
-      "value": "Create an encrypted local backup and request cloud sync. Remote completion is not immediate."
+      "value": "Create an encrypted local backup and request cloud sync"
     },
     {
       "name": "data_dev_info",
@@ -1283,7 +1283,7 @@
     },
     {
       "name": "debug_mode_des",
-      "value": "Intended solely for developers. If you have accidentally enabled this switch, please immediately turn it off to avoid unforeseen risks during operation."
+      "value": "For debugging. Leave off during normal use."
     },
     {
       "name": "customize_appearance",
@@ -1867,7 +1867,7 @@
     },
     {
       "name": "setting_immersive_enable_desc",
-      "value": "Applies to supported title bars, bottom tabs, dialogs and controls; not content cards."
+      "value": "Applies to supported title bars, bottom tabs, dialogs and controls."
     },
     {
       "name": "setting_immersive_style",
@@ -1875,7 +1875,11 @@
     },
     {
       "name": "setting_immersive_style_desc",
-      "value": "Adjust translucency."
+      "value": "Use each component’s default thickness or choose one thickness for all."
+    },
+    {
+      "name": "setting_immersive_style_default",
+      "value": "Component default"
     },
     {
       "name": "setting_immersive_style_ultra_thin",
@@ -2151,15 +2155,15 @@
     },
     {
       "name": "cloud_sync_clear_device_confirm_msg",
-      "value": "Delete backups verified as belonging to this installation in the current account? Unverified sources are kept. Local tokens will not be deleted. This cannot be undone."
+      "value": "Delete this installation’s cloud backups from the current account? Local tokens will be kept. This cannot be undone."
     },
     {
       "name": "cloud_sync_clear_device_name_confirm_msg",
-      "value": "Delete old backups verified as coming from a same-name device with a different installation identity? This affects only the current account; unverified sources are kept. Local tokens will not be deleted. This cannot be undone."
+      "value": "Delete old cloud backups from other installations on devices with the same name in this account? Local tokens will be kept. This cannot be undone."
     },
     {
       "name": "cloud_sync_clear_all_confirm_msg",
-      "value": "Delete all this app’s backups in the current account, including other-device and unverified-source backups? This change will sync to other devices. Local tokens will not be deleted. This cannot be undone."
+      "value": "Delete all cloud backups for this app in this account, including those from other devices and unknown sources? Deletion syncs across devices. Local tokens are kept. This cannot be undone."
     },
     {
       "name": "cloud_backup_login_required",
@@ -2167,7 +2171,7 @@
     },
     {
       "name": "huawei_account_logout_cloud_backup_msg",
-      "value": "After logging out, cloud backup will be disabled and local backup records will be cleared. Cloud data will not be affected."
+      "value": "Signing out turns off cloud backup and clears local backup records. Cloud data is kept."
     },
     {
       "name": "cloud_sync_loading_history",
@@ -2187,7 +2191,7 @@
     },
     {
       "name": "master_key_deprecation_message",
-      "value": "The Master Key feature has been replaced by Huawei Cloud Backup, which encrypts your data with your Huawei account credentials — no password to remember, no risk of losing it. Please go to Settings > Backup & Migration to enable cloud backup and keep your tokens safe across devices."
+      "value": "Huawei Cloud Backup replaces the master password. Enable cloud backup in Settings > Backup & Migration to encrypt backups using your HUAWEI ID."
     },
     {
       "name": "master_key_deprecation_acknowledge",
@@ -2467,7 +2471,7 @@
     },
     {
       "name": "cloud_backup_detail_privacy_hint",
-      "value": "Only existing metadata is shown. Opening these details does not decrypt tokens or display secrets. Copy locations do not confirm completion of the latest cloud change."
+      "value": "Only backup details are shown. Token secrets stay encrypted."
     },
     {
       "name": "cloud_backup_view_details",
@@ -2527,7 +2531,7 @@
     },
     {
       "name": "cloud_backup_location_hint",
-      "value": "Copy locations describe where content is available, not whether the latest upload or deletion has finished syncing."
+      "value": "The copy location shows where the backup is available."
     },
     {
       "name": "cloud_backup_refresh",
@@ -2543,15 +2547,15 @@
     },
     {
       "name": "cloud_backup_delete_local_unaffected",
-      "value": "Deleting cloud backups does not delete local tokens. Cloud deletion cannot be undone."
+      "value": "Local tokens are kept. Deleting cloud backups cannot be undone."
     },
     {
       "name": "cloud_backup_delete_other_confirm",
-      "value": "Delete the backup from %s, created by another device? Only this backup in the current account will be deleted, and the change will sync to other devices. Local tokens will not be deleted. This cannot be undone."
+      "value": "Delete the cloud backup created on another device on %s? Deletion syncs across devices. Local tokens are kept. This cannot be undone."
     },
     {
       "name": "cloud_backup_delete_unknown_confirm",
-      "value": "Delete the backup from %s? Its source could not be verified. Only this selected backup in the current account will be deleted. Local tokens and other backups will not be deleted. This cannot be undone."
+      "value": "Delete the cloud backup from %s? The source device is unknown. Local tokens will be kept. This cannot be undone."
     },
     {
       "name": "cloud_backup_operation_running",
@@ -2563,7 +2567,7 @@
     },
     {
       "name": "cloud_backup_cleanup_pending",
-      "value": "A previous task has not been confirmed stopped. Conflicting backup operations are paused. Retry stopping that task; this does not start a new backup or deletion."
+      "value": "Backup operations are paused. Try stopping the previous task again."
     },
     {
       "name": "cloud_backup_retry_cleanup",
@@ -2603,43 +2607,43 @@
     },
     {
       "name": "cloud_backup_write_failed",
-      "value": "Backup writing or publication failed. No complete new backup was confirmed; existing backups were kept."
+      "value": "Could not save the new backup. Existing backups were kept."
     },
     {
       "name": "cloud_backup_icon_failed",
-      "value": "The icon-pack operation failed. Retry the original operation; do not assume all data was processed."
+      "value": "Could not process the icon pack. Try again."
     },
     {
       "name": "cloud_backup_partial_failure",
-      "value": "Only part of the operation completed. Some items failed or their ownership could not be verified. Retry the same scope; unverified items are kept."
+      "value": "Some items were skipped or failed. Items of unknown origin were kept. Retry with the same selection."
     },
     {
       "name": "cloud_backup_partial_sync_failed",
-      "value": "Only part of the operation completed, and sync was not submitted. Retry sync submission, then retry the same operation scope for remaining items."
+      "value": "Some items are still pending. Retry sync first, then retry the remaining items."
     },
     {
       "name": "cloud_backup_sync_submit_failed",
-      "value": "Cloud sync could not be submitted. Remote completion is unconfirmed; please retry."
+      "value": "Could not request cloud sync. Try again."
     },
     {
       "name": "cloud_backup_local_done_sync_failed",
-      "value": "The local file operation completed, but cloud sync was not submitted. Retry sync submission; cloud completion is not yet confirmed."
+      "value": "Local changes are complete. Retry cloud sync."
     },
     {
       "name": "cloud_backup_sync_pending",
-      "value": "Sync submitted. The latest cloud change is not yet confirmed."
+      "value": "Sync requested. Awaiting cloud confirmation."
     },
     {
       "name": "cloud_backup_created_locally",
-      "value": "Backup created locally. Cloud sync is pending confirmation."
+      "value": "Local backup created. Cloud sync pending."
     },
     {
       "name": "cloud_backup_create_failed",
-      "value": "Backup creation failed. Please retry; no new successful backup is confirmed."
+      "value": "Could not create the backup. Try again."
     },
     {
       "name": "cloud_backup_last_time_hint",
-      "value": "This is the last locally created backup time, not confirmation that an upload completed."
+      "value": "When the last local backup was created"
     },
     {
       "name": "cloud_backup_global_sync_state",
@@ -2651,7 +2655,7 @@
     },
     {
       "name": "cloud_backup_global_sync_hint",
-      "value": "This global system status does not verify completion of this backup or deletion. A submitted change may still be pending."
+      "value": "Current cloud sync status across the system"
     },
     {
       "name": "cloud_backup_unknown_error",
@@ -2675,11 +2679,11 @@
     },
     {
       "name": "cloud_diagnostics_description",
-      "value": "Off by default and not saved as a preference. Records only approved technical states, never backup contents, credentials, device identities or file paths. Nothing is uploaded. Detailed recording stops when disabled, after 10 minutes, or when the app restarts. Limited privacy-filtered failure summaries may still be logged when off. Disabling does not erase records already in system logs."
+      "value": "Logs filtered technical details on this device only. Detailed logging stops when turned off, after 10 minutes or when the app restarts. Existing entries remain in system logs."
     },
     {
       "name": "cloud_diagnostics_unavailable",
-      "value": "Temporary diagnostics could not be enabled. Backup operations are unaffected."
+      "value": "Could not start temporary diagnostics. Try again."
     },
     {
       "name": "developer_test_tokens_failed",
@@ -2775,7 +2779,7 @@
     },
     {
       "name": "cloud_backup_unknown_cleanup_hint",
-      "value": "These records have no verifiable source device and never count toward the per-device rotation limit."
+      "value": "Backups from unknown devices are kept until you remove them manually."
     },
     {
       "name": "cloud_backup_unknown_cleanup_entry",
@@ -2783,7 +2787,7 @@
     },
     {
       "name": "cloud_backup_unknown_cleanup_confirm",
-      "value": "This deletes %d cloud backup records with unverified source one by one. Items that fail to delete are kept. Local tokens are not affected."
+      "value": "Delete %d cloud backup records of unknown origin? Local tokens will be kept. This cannot be undone."
     },
     {
       "name": "cloud_backup_unknown_cleanup_done",

@@ -1,10 +1,10 @@
 {
   "string": [
     { "name": "local_backup_plain_warning", "value": "获得这份未加密文件的人可以读取令牌密钥并生成验证码。请勿分享文件，并将其保存在安全位置。" },
-    { "name": "local_backup_migration_warning", "value": "此文本由未加密的 OTP URI 构成，包含令牌密钥。它用于迁移到兼容的验证器，不是完整备份，不包含完整分组和应用配置。接收方可能不支持部分令牌特性，不能保证无损导入。" },
+    { "name": "local_backup_migration_warning", "value": "迁移文件以明文保存令牌密钥，请妥善保管。分组和应用设置请另行备份。迁移后请核对验证码。" },
     { "name": "local_backup_export_anyway", "value": "仍然导出" },
     { "name": "local_backup_password_notice", "value": "恢复这份备份必须使用原密码，应用无法找回密码。请妥善保管。" },
-    { "name": "local_backup_password_original", "value": "请输入备份的原密码。旧格式文件在解密与校验成功前仅为候选，尚不能确认有效。" },
+    { "name": "local_backup_password_original", "value": "请输入创建备份时设置的密码。" },
     { "name": "local_backup_password_failed", "value": "密码错误或备份文件损坏，请重试或取消。" },
     { "name": "local_backup_processing", "value": "正在处理备份，请稍候…" },
     { "name": "local_backup_saving", "value": "正在保存文件…" },
@@ -12,19 +12,19 @@
     { "name": "local_backup_prepare_failed", "value": "无法准备备份，请重试。" },
     { "name": "local_backup_picker_failed", "value": "无法选择文件或保存位置，请重试。" },
     { "name": "local_backup_read_failed", "value": "文件读取未完成，请检查访问权限后重试。" },
-    { "name": "local_backup_save_incomplete", "value": "保存未完成，目标文件可能不完整。请检查后重试；应用未自动删除文件，也未恢复被覆盖的原文件。" },
+    { "name": "local_backup_save_incomplete", "value": "保存中断，文件可能不完整。请检查目标文件后重试。" },
     { "name": "local_backup_unsupported", "value": "此入口不支持该文件，或备份内容无效。请选择本应用原始备份；无版本标识的旧密码备份需保留 .bak 后缀。" },
     { "name": "local_backup_migration_title", "value": "选中了迁移文件" },
-    { "name": "local_backup_migration_redirect", "value": "此文件包含 OTP URI，不是完整备份。请前往 URI 导入并在那里重新选择文件。当前尚未导入任何内容，也不会自动转交文件正文。" },
+    { "name": "local_backup_migration_redirect", "value": "检测到 OTP URI 迁移文件。请在「URI 导入」中重新选择此文件。" },
     { "name": "local_backup_open_uri", "value": "前往 URI 导入" },
     { "name": "local_backup_summary_title", "value": "确认导入备份" },
-    { "name": "local_backup_summary_plain", "value": "%d 个唯一令牌，%d 个可合并分组。保护方式：不加密。\n\n不会清空现有令牌；相同令牌标识的内容会更新，既有收藏和排序保留。分组按标识合并，同标识保留本地记录。" },
-    { "name": "local_backup_summary_encrypted", "value": "%d 个唯一令牌，%d 个可合并分组。保护方式：密码加密。\n\n不会清空现有令牌；相同令牌标识的内容会更新，既有收藏和排序保留。分组按标识合并，同标识保留本地记录。" },
+    { "name": "local_backup_summary_plain", "value": "%d 个令牌，%d 个分组（未加密）。\n\n按标识合并。更新匹配的令牌，保留原有收藏、排序和本地分组。" },
+    { "name": "local_backup_summary_encrypted", "value": "%d 个令牌，%d 个分组（密码加密）。\n\n按标识合并。更新匹配的令牌，保留原有收藏、排序和本地分组。" },
     { "name": "local_backup_import_confirm", "value": "导入这些令牌" },
-    { "name": "local_backup_import_incomplete", "value": "导入未完成，部分分组或令牌可能已更新。请检查后重试；应用未自动回滚这些变更。" },
+    { "name": "local_backup_import_incomplete", "value": "导入中断，部分分组或令牌可能已更新。请核对后重试。" },
     { "name": "local_backup_export_description", "value": "保存本应用备份，可选择密码加密或不加密" },
     { "name": "local_backup_import_description", "value": "读取本应用备份，查看摘要后再确认导入" },
-    { "name": "local_backup_migration_description", "value": "导出未加密的 OTP URI 供兼容验证器迁移，不是完整备份" },
+    { "name": "local_backup_migration_description", "value": "导出明文 OTP URI，迁移到兼容的验证器" },
     { "name": "token_batch_import_title", "value": "正在导入令牌" },
     { "name": "token_batch_delete_title", "value": "正在删除令牌" },
     { "name": "token_batch_favorite_title", "value": "正在更新收藏" },
@@ -48,7 +48,7 @@
     { "name": "token_multi_deselect_all", "value": "取消全选" },
     { "name": "token_multi_delete_title", "value": "删除选中的 %d 个令牌？" },
     { "name": "token_multi_success", "value": "已处理 %d 个令牌" },
-    { "name": "token_multi_failed", "value": "%d 个令牌未完成，请重试。NFC 会话令牌不支持收藏和分组。" },
+    { "name": "token_multi_failed", "value": "%d 个令牌处理失败，请重试。" },
     { "name": "token_group_manage", "value": "管理分组" },
     { "name": "token_group_open_sidebar", "value": "展开分组侧栏" },
     { "name": "token_group_close_sidebar", "value": "收起分组侧栏" },
@@ -69,7 +69,7 @@
     { "name": "token_group_move", "value": "移动到分组" },
     { "name": "token_group_rename", "value": "重命名" },
     { "name": "token_group_delete", "value": "删除分组" },
-    { "name": "token_group_delete_message", "value": "组内令牌将移至“未分组”，不会删除任何令牌。" },
+    { "name": "token_group_delete_message", "value": "组内令牌将移至「未分组」。" },
     { "name": "token_group_save", "value": "保存" },
     { "name": "token_group_invalid", "value": "请输入 1–24 个字符，且不与其他分组重名。" },
     { "name": "token_group_error", "value": "分组保存失败，请重试。" },
@@ -233,7 +233,7 @@
     },
     {
       "name": "steam_login_password_hint",
-      "value": "密码会使用 Steam 公钥加密后发送，不会保存在本机。"
+      "value": "密码经 Steam 公钥加密后发送，本机不保存密码。"
     },
     {
       "name": "steam_login_action",
@@ -821,7 +821,7 @@
     },
     {
       "name": "data_rdb_sync_des",
-      "value": "数据将会同步到一个组网环境中您华为账户登录的其他设备。仅同步令牌数据，不同步图标包和偏好设置。"
+      "value": "仅将令牌同步到同一组网内登录相同华为账号的设备。"
     },
     {
       "name": "data_rdb_cloud_sync",
@@ -845,7 +845,7 @@
     },
     {
       "name": "cloud_sync_status_hint",
-      "value": "备份数据存储在华为云空间中，不存储于本应用的服务器。同步需要一定时间，请耐心等待。请确保华为云空间已开启且空间充足，并已在\"设置 > 云空间 > 使用云空间的应用\"中打开本应用的云空间开关。"
+      "value": "备份存储在华为云空间。请确保存储空间充足，并在「设置 > 云空间 > 使用云空间的应用」中开启本应用的云同步。"
     },
     {
       "name": "cloud_sync_open_cloud_space",
@@ -917,11 +917,11 @@
     },
     {
       "name": "cloud_sync_clear_storage_success",
-      "value": "备份删除已提交，云端同步尚未完成"
+      "value": "已提交删除请求，等待云端同步"
     },
     {
       "name": "cloud_sync_clear_storage_failed",
-      "value": "部分备份未能清理，请按原范围重试；尚未确认云端完成。"
+      "value": "部分备份清理失败，请按原范围重试。"
     },
     {
       "name": "cloud_backup_unknown_device",
@@ -977,7 +977,7 @@
     },
     {
       "name": "cloud_backup_restore_empty_msg",
-      "value": "该备份不包含任何令牌，恢复后不会新增令牌，本地令牌不会被删除。确定要继续吗？"
+      "value": "此备份中没有令牌。仍要恢复吗？"
     },
     {
       "name": "cloud_backup_restore_success_count",
@@ -993,11 +993,11 @@
     },
     {
       "name": "cloud_backup_delete_confirm_msg",
-      "value": "确定删除 %s 的备份？本次仅删除当前账号中选中的这一份备份，不会删除本地令牌或其他备份。此操作不可撤销。"
+      "value": "确定删除 %s 的云备份？本地令牌将保留。此操作不可撤销。"
     },
     {
       "name": "cloud_backup_delete_success",
-      "value": "备份删除已提交，云端同步尚未完成"
+      "value": "已提交删除请求，等待云端同步"
     },
     {
       "name": "cloud_backup_delete_failed",
@@ -1013,7 +1013,7 @@
     },
     {
       "name": "data_kv_sync_manual_des",
-      "value": "同步当前所有令牌到其他设备（不含图标包）"
+      "value": "将全部令牌同步到其他设备"
     },
     {
       "name": "cloud_backup_manual",
@@ -1021,7 +1021,7 @@
     },
     {
       "name": "cloud_backup_manual_des",
-      "value": "创建加密的本地备份并提交云端同步，远端不会立即完成。"
+      "value": "在本地创建加密备份并请求云同步"
     },
     {
       "name": "data_dev_info",
@@ -1309,7 +1309,7 @@
     },
     {
       "name": "debug_mode_des",
-      "value": "仅用于开发者，若您不小心打开了此开关请立刻关闭以免运行过程中不可预知的风险。"
+      "value": "供开发调试使用，日常使用请保持关闭。"
     },
     {
       "name": "customize_appearance",
@@ -1893,7 +1893,7 @@
     },
     {
       "name": "setting_immersive_enable_desc",
-      "value": "用于受支持的标题栏、底部页签、弹窗及控件，不作用于内容卡片。"
+      "value": "应用于支持此效果的标题栏、底部页签、弹窗和控件。"
     },
     {
       "name": "setting_immersive_style",
@@ -1901,7 +1901,11 @@
     },
     {
       "name": "setting_immersive_style_desc",
-      "value": "调节通透程度。"
+      "value": "按组件使用推荐厚度，或统一指定厚度。"
+    },
+    {
+      "name": "setting_immersive_style_default",
+      "value": "按组件默认"
     },
     {
       "name": "setting_immersive_style_ultra_thin",
@@ -2177,15 +2181,15 @@
     },
     {
       "name": "cloud_sync_clear_device_confirm_msg",
-      "value": "确定删除当前账号中已确认属于本次安装的备份？归属无法确认的项目将保留，不会删除本地令牌。此操作不可撤销。"
+      "value": "确定删除当前账号下本次安装创建的云备份？本地令牌将保留。此操作不可撤销。"
     },
     {
       "name": "cloud_sync_clear_device_name_confirm_msg",
-      "value": "确定删除已确认来自同名设备、但安装身份不同的旧备份？范围仅限当前账号，归属无法确认的项目将保留，不会删除本地令牌。此操作不可撤销。"
+      "value": "确定删除当前账号下同名设备的旧云备份？仅删除安装标识不同的备份。本地令牌将保留。此操作不可撤销。"
     },
     {
       "name": "cloud_sync_clear_all_confirm_msg",
-      "value": "确定删除本应用在当前账号中的全部备份，包括其他设备和来源不明的备份？变更会同步到其他设备，不会删除本地令牌。此操作不可撤销。"
+      "value": "确定删除当前账号下本应用的全部云备份？包括其他设备和来源不明的备份。所有设备将同步删除，本地令牌保留。此操作不可撤销。"
     },
     {
       "name": "cloud_backup_login_required",
@@ -2193,7 +2197,7 @@
     },
     {
       "name": "huawei_account_logout_cloud_backup_msg",
-      "value": "退出登录后将关闭云备份并清除本设备备份记录，云端数据不受影响。"
+      "value": "退出后将关闭云备份并清除本机备份记录，云端数据保留。"
     },
     {
       "name": "cloud_sync_loading_history",
@@ -2213,7 +2217,7 @@
     },
     {
       "name": "master_key_deprecation_message",
-      "value": "主密码功能已升级为华为云备份，通过您的华为账号凭据自动加密数据——无需记忆密码，也不必担心丢失。请前往 设置 > 备份与迁移 开启云备份，让您的令牌在多设备间安全无忧。"
+      "value": "华为云备份已取代主密码功能。请前往「设置 > 备份与迁移」开启云备份，使用华为账号加密备份数据。"
     },
     {
       "name": "master_key_deprecation_acknowledge",
@@ -2493,7 +2497,7 @@
     },
     {
       "name": "cloud_backup_detail_privacy_hint",
-      "value": "仅展示已有元数据。打开详情不会解密令牌或显示密钥。副本位置不能证明本次云端变更已完成。"
+      "value": "此处仅显示备份信息，令牌密钥保持加密。"
     },
     {
       "name": "cloud_backup_view_details",
@@ -2553,7 +2557,7 @@
     },
     {
       "name": "cloud_backup_location_hint",
-      "value": "副本位置仅说明内容可用的位置，不代表本次上传或删除已完成同步。"
+      "value": "副本位置显示可从哪里读取备份。"
     },
     {
       "name": "cloud_backup_refresh",
@@ -2569,15 +2573,15 @@
     },
     {
       "name": "cloud_backup_delete_local_unaffected",
-      "value": "删除云端备份不会删除本地令牌。云端删除操作不可撤销。"
+      "value": "删除云备份后，本地令牌保留。删除操作不可撤销。"
     },
     {
       "name": "cloud_backup_delete_other_confirm",
-      "value": "确定删除 %s 的备份？该备份来自其他设备。本次仅删除当前账号中的这一份备份，变更会同步到其他设备，不会删除本地令牌。此操作不可撤销。"
+      "value": "确定删除其他设备于 %s 创建的云备份？删除将同步到其他设备，本地令牌保留。此操作不可撤销。"
     },
     {
       "name": "cloud_backup_delete_unknown_confirm",
-      "value": "确定删除 %s 的备份？该备份的来源无法确认。本次仅删除当前账号中选中的这一份备份，不会删除本地令牌或其他备份。此操作不可撤销。"
+      "value": "确定删除 %s 的云备份？来源设备不明。本地令牌将保留。此操作不可撤销。"
     },
     {
       "name": "cloud_backup_operation_running",
@@ -2589,7 +2593,7 @@
     },
     {
       "name": "cloud_backup_cleanup_pending",
-      "value": "尚未确认上一任务已停止，冲突的备份操作已暂停。请重试停止原任务；此操作不会创建新备份或执行新的删除。"
+      "value": "备份操作已暂停。请再次尝试停止上一个任务。"
     },
     {
       "name": "cloud_backup_retry_cleanup",
@@ -2629,43 +2633,43 @@
     },
     {
       "name": "cloud_backup_write_failed",
-      "value": "备份写入或发布失败，未确认新的完整备份，已有备份仍保留。"
+      "value": "新备份保存失败，原有备份已保留。"
     },
     {
       "name": "cloud_backup_icon_failed",
-      "value": "图标包操作失败，请重试原操作；不能视为所有数据均已处理。"
+      "value": "图标包处理失败，请重试。"
     },
     {
       "name": "cloud_backup_partial_failure",
-      "value": "仅部分操作完成，仍有失败或归属无法确认的项目。请按原范围重试，归属不明的项目已保留。"
+      "value": "部分操作未完成，已保留来源不明的项目。请按原范围重试。"
     },
     {
       "name": "cloud_backup_partial_sync_failed",
-      "value": "仅部分操作完成，且同步未能提交。请重试提交同步，再按原操作范围重试剩余项目。"
+      "value": "操作仅部分完成。请先重试同步，再处理剩余项目。"
     },
     {
       "name": "cloud_backup_sync_submit_failed",
-      "value": "云端同步未能提交，远端完成状态未确认，请重试。"
+      "value": "云同步请求提交失败，请重试。"
     },
     {
       "name": "cloud_backup_local_done_sync_failed",
-      "value": "本地文件操作已完成，但云端同步未能提交。请重试提交同步；尚未确认云端完成。"
+      "value": "本地操作已完成，请重试云同步。"
     },
     {
       "name": "cloud_backup_sync_pending",
-      "value": "同步已提交，尚未确认本次云端变更完成。"
+      "value": "已提交同步请求，等待云端确认。"
     },
     {
       "name": "cloud_backup_created_locally",
-      "value": "备份已在本地创建，云端同步仍待确认。"
+      "value": "本地备份已创建，等待云端同步。"
     },
     {
       "name": "cloud_backup_create_failed",
-      "value": "备份创建失败，未确认新的成功备份，请重试。"
+      "value": "备份创建失败，请重试。"
     },
     {
       "name": "cloud_backup_last_time_hint",
-      "value": "此时间表示最近一次本地备份创建，不代表上传已完成。"
+      "value": "最近一次在本地创建备份的时间"
     },
     {
       "name": "cloud_backup_global_sync_state",
@@ -2677,7 +2681,7 @@
     },
     {
       "name": "cloud_backup_global_sync_hint",
-      "value": "系统全局状态不能证明本次备份或删除已完成，已提交的变更仍可能等待同步。"
+      "value": "显示系统当前的整体云同步状态"
     },
     {
       "name": "cloud_backup_unknown_error",
@@ -2701,11 +2705,11 @@
     },
     {
       "name": "cloud_diagnostics_description",
-      "value": "默认关闭，不保存为偏好。仅记录经过白名单筛选的技术状态，不记录备份内容、凭据、设备身份或文件路径，不上传任何数据。关闭、10分钟到期或应用重启后停止详细记录。关闭时仍可能输出经隐私过滤的限频失败摘要。关闭不会擦除已进入系统日志的记录。"
+      "value": "仅在本机记录脱敏的技术状态。详细记录将在关闭、10 分钟后或应用重启时停止。已有记录保留在系统日志中。"
     },
     {
       "name": "cloud_diagnostics_unavailable",
-      "value": "无法开启临时诊断，备份功能不受影响。"
+      "value": "临时诊断开启失败，请重试。"
     },
     {
       "name": "developer_test_tokens_failed",
@@ -2801,7 +2805,7 @@
     },
     {
       "name": "cloud_backup_unknown_cleanup_hint",
-      "value": "以下记录无法确认来源设备，不参与任何设备的轮换保留策略。"
+      "value": "以下备份来源不明，需手动清理。"
     },
     {
       "name": "cloud_backup_unknown_cleanup_entry",
@@ -2809,7 +2813,7 @@
     },
     {
       "name": "cloud_backup_unknown_cleanup_confirm",
-      "value": "将逐条删除 %d 条来源未确认的云端备份记录，删除失败的条目会保留。本地令牌不受影响。"
+      "value": "确定删除 %d 条来源不明的云备份记录？本地令牌将保留。此操作不可撤销。"
     },
     {
       "name": "cloud_backup_unknown_cleanup_done",

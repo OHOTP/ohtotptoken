@@ -144,7 +144,7 @@ export struct TokenSearchPage {
       .padding({ left: 16, right: 16 })
       .borderRadius(24)
       .backgroundColor(MaterialTheme.surfaceBackground($r('sys.color.comp_background_tertiary')))
-      .systemMaterial(MaterialTheme.systemMaterial(true))
+      .systemMaterial(MaterialTheme.systemMaterial('control'))
       .onClick(() => {
         // 点击图标或空白处也能进入输入态
         this.getUIContext().getFocusController().requestFocus('token_search_input');
@@ -287,7 +287,7 @@ export struct TokenSearchPage {
       }
     })
       .bindPopup(this.token_copy_guide_popup && vm.config.TokenUUID === this.dataSource.getData(0)?.config.TokenUUID, {
-        systemMaterial: dialogSystemMaterial(),
+        systemMaterial: dialogSystemMaterial('overlay'),
         placement: Placement.Left,
         message: this.getUIContext().getHostContext()?.resourceManager
           .getStringSync($r('app.string.token_copy_guide_popup').id),

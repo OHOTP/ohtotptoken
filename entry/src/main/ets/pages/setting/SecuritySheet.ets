@@ -37,7 +37,6 @@ export struct SecuritySheet {
             ListItem() {
               SettingItem({ title: "" }) {
                 SubItemToggle({
-                  icon: $r('sys.symbol.hand_raised_hexagon'),
                   title: $r('app.string.setting_safety_privacy'),
                   isOn: AppPreference.getPreference(PREF_KEYS.SAFETY_PRIVACY_ENABLE) as boolean,
                   description: $r('app.string.setting_safety_privacy_des'),
@@ -55,10 +54,9 @@ export struct SecuritySheet {
                   }
                 })
 
-                SubItemDivider({ insetLeft: 46 })
+                SubItemDivider()
 
                 SubItemToggle({
-                  icon: $r('sys.symbol.key_shield'),
                   title: $r('app.string.setting_safety_lock'),
                   isOn: AppPreference.getPreference(PREF_KEYS.SAFETY_LOCK_ENABLE) as boolean,
                   description: $r('app.string.setting_safety_lock_des'),
@@ -76,10 +74,9 @@ export struct SecuritySheet {
                   }
                 })
 
-                SubItemDivider({ insetLeft: 46 })
+                SubItemDivider()
 
                 SubItemToggle({
-                  icon: $r('sys.symbol.face'),
                   title: $r('app.string.auto_unlock'),
                   isOn: AppPreference.getPreference(PREF_KEYS.SAFETY_AUTO_UNLOCK_ENABLE) as boolean,
                   description: $r('app.string.auto_unlock_des'),
@@ -88,10 +85,9 @@ export struct SecuritySheet {
                   }
                 })
 
-                SubItemDivider({ insetLeft: 46 })
+                SubItemDivider()
 
                 SubItemToggle({
-                  icon: $r('sys.symbol.eye_slash'),
                   title: $r('app.string.setting_hide_token'),
                   isOn: AppPreference.getPreference(PREF_KEYS.SAFETY_HIDE_TOKEN_ENABLE) as boolean,
                   description: $r('app.string.setting_safety_hide_token_des'),
@@ -101,10 +97,9 @@ export struct SecuritySheet {
                   }
                 })
 
-                SubItemDivider({ insetLeft: 46 })
+                SubItemDivider()
 
                 SubItemToggle({
-                  icon: $r('sys.symbol.blur_bar'),
                   title: $r('app.string.setting_background_blur'),
                   isOn: AppPreference.getPreference(PREF_KEYS.SAFETY_BACKGROUND_BLUR_ENABLE) as boolean,
                   description: $r('app.string.setting_background_blur_des'),
@@ -113,10 +108,9 @@ export struct SecuritySheet {
                   }
                 })
 
-                SubItemDivider({ insetLeft: 46 })
+                SubItemDivider()
 
                 SubItemToggle({
-                  icon: $r('sys.symbol.eye'),
                   title: $r('app.string.setting_dlp_anti_peep'),
                   isOn: this.isDlpAntiPeepSupported && (AppPreference.getPreference(PREF_KEYS.SAFETY_DLP_ANTI_PEEP_ENABLE) as boolean),
                   disable: !this.isDlpAntiPeepSupported,

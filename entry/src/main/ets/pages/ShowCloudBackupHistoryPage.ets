@@ -1,15 +1,17 @@
 import { AppStorageV2 } from '@kit.ArkUI';
 import { HdsNavDestination, HdsNavDestinationTitleMode, ScrollEffectType } from '@kit.UIDesignKit';
 import {
-  AppPreference, AppWindowInfo, CloudBackupActionResult, CloudBackupDiagnostics, CloudBackupFailureReason,
+  AppWindowInfo, CloudBackupActionResult, CloudBackupDiagnostics, CloudBackupFailureReason,
   CloudBackupIdentityStatus, CloudBackupManager, CloudBackupMetadataStatus, CloudBackupRecord,
   CommonConstants, DeviceInfoHelper, DiagnosticKind, DiagnosticReason, DiagnosticResult, DiagnosticStage,
-  DiagnosticUiAction, dialogSystemMaterial, PREF_KEYS, showSnackBar, SnackBarNotifyType
+  DiagnosticUiAction, dialogSystemMaterial, showSnackBar, SnackBarNotifyType
 } from 'common';
 import { MaterialSheetStyle } from '../components/MaterialSheetStyle';
 import { MaterialTheme } from '../components/MaterialTheme';
 import { PageScaffold } from '../components/PageScaffold';
 import { SettingItem } from '../components/SettingItem';
+import { SubItemDivider } from '../components/SubItemDivider';
+import { SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING } from '../components/SettingStyle';
 
 @Entry
 @Preview
@@ -317,7 +319,6 @@ export struct ShowCloudBackupHistoryPage {
             .alignItems(HorizontalAlign.Start).width('100%').padding({ top: 12, bottom: 16 })
           }
         }
-        .chainAnimation(AppPreference.getPreference(PREF_KEYS.APPEARANCE_CHAIN_ANIMATION_ENABLE) as boolean)
         .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         .scrollBar(BarState.Off)
         .backgroundColor(this.pageBackground())
@@ -396,11 +397,13 @@ export struct ShowCloudBackupHistoryPage {
 
   @Builder
   DetailValue(label: ResourceStr, value: ResourceStr) {
-    Column({ space: 4 }) {
-      Text(label).fontSize($r('sys.float.ohos_id_text_size_caption')).fontColor($r('sys.color.font_secondary'))
-      Text(value).fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor($r('sys.color.font_primary'))
+    Row({ space: 12 }) {
+      Text(label).fontSize($r('sys.float.ohos_id_text_size_body1')).fontColor($r('sys.color.font_primary'))
+        .layoutWeight(1)
+      Text(value).fontSize($r('sys.float.ohos_id_text_size_body2')).fontColor($r('sys.color.font_secondary'))
+        .textAlign(TextAlign.End).constraintSize({ maxWidth: '55%' })
     }
-    .alignItems(HorizontalAlign.Start).width('100%').padding(12)
+    .width('100%').padding(SETTING_ROW_PADDING).constraintSize({ minHeight: SETTING_ROW_MIN_HEIGHT })
   }
 
   @Builder
@@ -426,11 +429,17 @@ export struct ShowCloudBackupHistoryPage {
         if (this.selectedRecord !== null) {
           SettingItem({ title: $r('app.string.cloud_backup_detail_metadata') }) {
             this.DetailValue($r('app.string.cloud_backup_detail_date'), this.recordDateText(this.selectedRecord))
+            SubItemDivider()
             this.DetailValue($r('app.string.cloud_backup_detail_source'), this.sourceText(this.selectedRecord))
+            SubItemDivider()
             this.DetailValue($r('app.string.cloud_backup_detail_device'), this.deviceNameText(this.selectedRecord))
+            SubItemDivider()
             this.DetailValue($r('app.string.cloud_backup_detail_content'), this.metadataText(this.selectedRecord))
+            SubItemDivider()
             this.DetailValue($r('app.string.cloud_backup_detail_location'), this.locationText(this.selectedRecord))
+            SubItemDivider()
             this.DetailValue($r('app.string.cloud_backup_detail_size'), this.sizeText(this.selectedRecord))
+            SubItemDivider()
             this.DetailValue($r('app.string.cloud_sync_token_count'), this.tokenCountText(this.selectedRecord))
           }
           Text($r('app.string.cloud_backup_detail_privacy_hint'))
@@ -473,11 +482,11 @@ export struct ShowCloudBackupHistoryPage {
                   if (this.selectedRecord !== null) { this.showDeleteConfirmDialog(this.selectedRecord); }
                 })
             }
-            .padding(16).width('100%')
+            .padding(SETTING_ROW_PADDING).width('100%')
           }
         }
       }
-      .padding({ left: 20, right: 20, top: 20, bottom: this.window.AvoidBottomHeight + 24 })
+      .padding({ left: 16, right: 16, top: 20, bottom: this.window.AvoidBottomHeight + 24 })
       .width('100%').alignItems(HorizontalAlign.Start)
     }
     .width('100%').height('100%').scrollBar(BarState.Off)
@@ -501,8 +510,8 @@ export struct ShowCloudBackupHistoryPage {
         title: $r('app.string.cloud_backup_restore_confirm_title'),
         message: emptyBackup ? $r('app.string.cloud_backup_restore_empty_msg') :
           $r('app.string.cloud_backup_restore_confirm_msg', record.date),
-        autoCancel: true, alignment: DialogAlignment.Bottom, gridCount: 4,
-        offset: { dx: 0, dy: -20 }, buttonDirection: DialogButtonDirection.VERTICAL,
+        autoCancel: true, alignment: DialogAlignment.Center, gridCount: 4,
+        buttonDirection: DialogButtonDirection.VERTICAL,
         buttons: [
           { value: $r('app.string.cloud_backup_restore_confirm_title'),
             fontColor: emptyBackup ? $r('sys.color.ohos_id_color_warning') : $r('sys.color.font_emphasize'),
@@ -532,8 +541,8 @@ export struct ShowCloudBackupHistoryPage {
       this.getUIContext().showAlertDialog({
         systemMaterial: dialogSystemMaterial(),
         title: $r('app.string.cloud_backup_delete_confirm_title'), message: message,
-        autoCancel: true, alignment: DialogAlignment.Bottom, gridCount: 4,
-        offset: { dx: 0, dy: -20 }, buttonDirection: DialogButtonDirection.VERTICAL,
+        autoCancel: true, alignment: DialogAlignment.Center, gridCount: 4,
+        buttonDirection: DialogButtonDirection.VERTICAL,
         buttons: [
           { value: $r('app.string.cloud_backup_delete_confirm_title'), fontColor: $r('sys.color.ohos_id_color_warning'),
             action: () => {
@@ -565,8 +574,8 @@ export struct ShowCloudBackupHistoryPage {
         systemMaterial: dialogSystemMaterial(),
         title: $r('app.string.cloud_backup_unknown_cleanup_entry'),
         message: $r('app.string.cloud_backup_unknown_cleanup_confirm', targets.length),
-        autoCancel: true, alignment: DialogAlignment.Bottom, gridCount: 4,
-        offset: { dx: 0, dy: -20 }, buttonDirection: DialogButtonDirection.VERTICAL,
+        autoCancel: true, alignment: DialogAlignment.Center, gridCount: 4,
+        buttonDirection: DialogButtonDirection.VERTICAL,
         buttons: [
           { value: $r('app.string.cloud_backup_unknown_cleanup_entry'), fontColor: $r('sys.color.ohos_id_color_warning'),
             action: () => {
