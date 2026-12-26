@@ -28,7 +28,7 @@ export ICON_PACK_JSZIP_LIB="$(node scripts/prepare-icon-pack-jszip.mjs)"
 node --test "scripts/*.test.mjs"
 ```
 
-脚本只下载 entry 锁文件钉住的公开 OHPM HAR，校验完整性后提取至系统临时目录；`ICON_PACK_JSZIP_LIB` 指向包含 lib 的根目录。不要指向来源未知的可执行 JavaScript。CI 使用 `--github-env` 将路径写入作业环境。
+脚本只下载 entry 锁文件钉住的公开 OHPM HAR，下载失败最多重试三次（每次重新请求 OHPM，且仅允许 HTTPS 跳转），校验 SHA-512 完整性后提取至系统临时目录；`ICON_PACK_JSZIP_LIB` 指向包含 lib 的根目录。不要指向来源未知的可执行 JavaScript。CI 使用 `--github-env` 将路径写入作业环境。
 
 真机仅使用可丢弃合成夹具，禁止用综合 `OpenHarmonyTestRunner` 替代专用入口：
 
