@@ -649,13 +649,20 @@ export struct TokenItem {
     })
   }
 
+  /** 仅线性进度条（条形倒计时）模式下展开区内容水平居中；环形/其他模式保持左对齐。 */
+  private isExpandedCodeCentered(): boolean {
+    return this.Config.TokenType !== otpType.HOTP &&
+      this.Config.TokenType !== otpType.NFC_external &&
+      this.token_preference.app_appearance_token_progress_type === SettingTokenProgressType.LINEAR;
+  }
+
   /**
    * 安全隐藏模式的展开区：整卡向下增高，验证码与倒计时占满新增的一行。
-   * 验证码以整张卡片宽度为基准居中（忽略右侧倒计时环），倒计时环浮于右侧。
+   * 条形倒计时时水平居中；环形倒计时时保持左对齐。
    */
   @Builder
   ExpandedCodeRow() {
-    Stack() {
+    Row({ space: 12 }) {
       Column() {
         if (this.Config.TokenType == otpType.HOTP) {
           // HOTP 保持现状：当前码在上，计数器与下一个码在下，不参与「当前 → 下一个」布局。
@@ -671,7 +678,7 @@ export struct TokenItem {
               )
           }
           .width('100%')
-          .justifyContent(FlexAlign.Center)
+          .justifyContent(this.isExpandedCodeCentered() ? FlexAlign.Center : FlexAlign.Start)
           Row() {
             Text(this.TokenCounter + (this.token_preference.app_appearance_show_next_token_enable ? ":" : ""))
               .textAlign(TextAlign.Start)
@@ -684,7 +691,7 @@ export struct TokenItem {
             }
           }
           .width('100%')
-          .justifyContent(FlexAlign.Center)
+          .justifyContent(this.isExpandedCodeCentered() ? FlexAlign.Center : FlexAlign.Start)
         } else {
           Row({ space: 8 }) {
             Row() {
@@ -703,7 +710,7 @@ export struct TokenItem {
             }
           }
           .width('100%')
-          .justifyContent(FlexAlign.Center)
+          .justifyContent(this.isExpandedCodeCentered() ? FlexAlign.Center : FlexAlign.Start)
           .alignItems(VerticalAlign.Center)
         }
         if (this.Config.TokenType !== otpType.HOTP && this.Config.TokenType !== otpType.NFC_external &&
@@ -717,8 +724,8 @@ export struct TokenItem {
               this.token_progress_color_normal)
         }
       }
-      .width('100%')
-      .alignItems(HorizontalAlign.Center)
+      .layoutWeight(1)
+      .alignItems(this.isExpandedCodeCentered() ? HorizontalAlign.Center : HorizontalAlign.Start)
       .opacity(this.tokenCodeOpacity)
       .translate({ y: this.tokenCodeOffsetY })
 
@@ -743,7 +750,7 @@ export struct TokenItem {
       }
     }
     .width('100%')
-    .alignContent(Alignment.End)
+    .alignItems(VerticalAlign.Center)
     .padding({
       left: $r('sys.float.ohos_id_text_overlay_menu_button_padding_left'),
       right: $r('sys.float.ohos_id_text_overlay_menu_button_padding_right'),
