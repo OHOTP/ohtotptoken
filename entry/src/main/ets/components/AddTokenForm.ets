@@ -105,7 +105,7 @@ export struct AddTokenHeader {
       })
       .accessibilityText($r('app.string.add_token_choose_icon'))
       .bindPopup(this.iconGuidePopup, {
-        systemMaterial: dialogSystemMaterial(),
+        systemMaterial: dialogSystemMaterial('overlay'),
         placement: Placement.Bottom,
         message: this.getUIContext().getHostContext()?.resourceManager
           .getStringSync($r('app.string.add_token_icon_guide').id),

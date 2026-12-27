@@ -252,7 +252,7 @@ export struct TokenListPage {
       }
     })
       .bindPopup(!this.multiSelectMode && this.token_copy_guide_popup && vm.config.TokenUUID === this.dataSource.getData(0)?.config.TokenUUID, {
-        systemMaterial: dialogSystemMaterial(),
+        systemMaterial: dialogSystemMaterial('overlay'),
         placement: Placement.Left,
         message: this.getUIContext().getHostContext()?.resourceManager
           .getStringSync($r('app.string.token_copy_guide_popup').id),

@@ -31,7 +31,7 @@ let impl: ShowSnackBarImpl = (message: ResourceStr, _type: SnackBarNotifyType, o
   try {
     const windowInfo = AppStorageV2.connect(AppWindowInfo) as AppWindowInfo;
     windowInfo.uiContext?.getPromptAction().showToast({
-      systemMaterial: dialogSystemMaterial(),
+      systemMaterial: dialogSystemMaterial('overlay'),
       message,
       duration: options.duration ?? 2000
     });

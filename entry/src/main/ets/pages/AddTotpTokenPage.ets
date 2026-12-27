@@ -258,6 +258,7 @@ export struct AddTotpTokenPage {
                   ])
                     .selected(this.tokenType === otpType.HOTP ? 1 : 0)
                     .value(this.tokenType === otpType.HOTP ? 'HOTP' : 'TOTP')
+                    .systemMaterial(MaterialTheme.systemMaterial('control'))
                     .menuSystemMaterial(MaterialTheme.systemMaterial())
                     .onSelect((index: number) => this.tokenType = index === 1 ? otpType.HOTP : otpType.TOTP)
                 }
@@ -279,6 +280,7 @@ export struct AddTotpTokenPage {
                   ])
                     .selected(this.algorithms.indexOf(this.algorithm))
                     .value(this.algorithm)
+                    .systemMaterial(MaterialTheme.systemMaterial('control'))
                     .menuSystemMaterial(MaterialTheme.systemMaterial())
                     .onSelect((_: number, value: string) => this.algorithm = value as HMACAlgorithm)
                 }
@@ -296,6 +298,7 @@ export struct AddTotpTokenPage {
                   ])
                     .selected(this.digits === 4 ? 0 : this.digits === 8 ? 2 : 1)
                     .value(this.digits.toString())
+                    .systemMaterial(MaterialTheme.systemMaterial('control'))
                     .menuSystemMaterial(MaterialTheme.systemMaterial())
                     .onSelect((_: number, value: string) => this.digits = Number.parseInt(value))
                 }
@@ -311,6 +314,7 @@ export struct AddTotpTokenPage {
                     }
                     .width('100%').justifyContent(FlexAlign.SpaceBetween)
                     Slider({ min: 1, max: 60, value: this.period, step: 1, style: SliderStyle.InSet })
+                      .systemMaterial(MaterialTheme.systemMaterial('control'))
                       .width('100%')
                       .onChange((value: number) => this.period = Math.round(value))
                   }

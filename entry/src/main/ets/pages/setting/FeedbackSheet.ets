@@ -37,7 +37,7 @@ export struct FeedbackSheet {
             ListItem() {
               SettingItem({ title: "" }) {
                 SubItemButton({
-                  symbol: $r("sys.symbol.doc_plaintext"),
+                  navigation: true,
                   text: $r('app.string.feedback_survey')
                 })
                   .onClick(throttle((event) => {
@@ -45,10 +45,10 @@ export struct FeedbackSheet {
                       new WebPageParams(EXTERNAL_URLS.FEEDBACK_SURVEY, $r('app.string.feedback_survey')));
                   }, 1000))
 
-                SubItemDivider({ insetLeft: 46 })
+                SubItemDivider()
 
                 SubItemButton({
-                  icon: $r('app.media.github_logo'),
+                  navigation: true,
                   text: $r('app.string.feedback_github')
                 })
                   .onClick(throttle((event) => {

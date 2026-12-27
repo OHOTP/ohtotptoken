@@ -23,7 +23,6 @@ export struct EncryptionPassWordDialog {
   @Local private failed: boolean = false;
   @Local private contentLimit: number = 480;
   private mounted: boolean = false;
-  private editing: boolean = false;
   private mainWindow: window.Window | undefined;
   private keyboardChanged: (height: number) => void = (height: number) => this.updateContentLimit(height);
 
@@ -45,9 +44,7 @@ export struct EncryptionPassWordDialog {
     try {
       const windowHeight = this.getUIContext().px2vp(this.mainWindow.getWindowProperties().windowRect.height);
       const height = windowHeight - this.getUIContext().px2vp(keyboardHeight);
-      // 部分安全键盘悬浮且不发送高度变更；编辑态仍须给内部滚动一个可达上限。
-      this.contentLimit = this.editing ? Math.max(100, Math.min(height - 180, windowHeight * 0.28)) :
-        Math.max(120, height - 180);
+      this.contentLimit = Math.max(120, height - 180);
     } catch (_) {}
   }
 
@@ -95,7 +92,7 @@ export struct EncryptionPassWordDialog {
   }
 
   @Builder
-  contentBuilder(): void {
+  passwordFields(): void {
     Scroll() {
       Column({ space: 12 }) {
         if (this.description !== '') {
@@ -106,7 +103,6 @@ export struct EncryptionPassWordDialog {
           .id('local-backup-password').constraintSize({ minHeight: 48 })
           .accessibilityText($r('app.string.dialog_backup_password_placeholder'))
           .type(InputType.Password).showPasswordIcon(true).enabled(!this.busy)
-          .onEditChange((editing: boolean) => { this.editing = editing; this.updateContentLimit(0); })
           .showError(this.passwordEmpty ? $r('app.string.dialog_backup_password_empty') : undefined)
           .onChange((value: string) => {
             this.textValue = value;
@@ -119,7 +115,6 @@ export struct EncryptionPassWordDialog {
             .id('local-backup-password-confirm').constraintSize({ minHeight: 48 })
             .accessibilityText($r('app.string.dialog_backup_password_confirm_placeholder'))
             .type(InputType.Password).showPasswordIcon(true).enabled(!this.busy)
-            .onEditChange((editing: boolean) => { this.editing = editing; this.updateContentLimit(0); })
             .showError(this.passwordMismatch ? $r('app.string.dialog_backup_password_mismatch') : undefined)
             .onChange((value: string) => { this.confirmTextValue = value; this.passwordMismatch = false; })
         }
@@ -131,17 +126,28 @@ export struct EncryptionPassWordDialog {
           LoadingProgress().width(32).height(32)
           Text($r('app.string.local_backup_processing')).fontColor($r('sys.color.font_secondary'))
         }
-        Button($r('app.string.setting_backup_confirm'))
-          .id('local-backup-password-submit').width('100%').constraintSize({ minHeight: 48 })
-          .labelStyle({ maxLines: 4 }).enabled(!this.busy).onClick(() => this.submitPassword())
-        Button($r('app.string.setting_backup_cancel'))
-          .id('local-backup-password-cancel').width('100%').constraintSize({ minHeight: 48 })
-          .labelStyle({ maxLines: 4 }).backgroundColor(Color.Transparent).fontColor($r('sys.color.font_emphasize'))
-          .onClick(() => { this.cancel(); this.resetInput(); if (this.submit === undefined) { this.close(); } })
       }
       .width('100%')
     }
-    .width('100%').constraintSize({ maxHeight: this.contentLimit }).scrollBar(BarState.Auto)
+    .width('100%').flexShrink(1).scrollBar(BarState.Auto)
+  }
+
+  @Builder
+  contentBuilder(): void {
+    Column({ space: 12 }) {
+      this.passwordFields()
+      Row({ space: 12 }) {
+        Button($r('app.string.setting_backup_cancel'))
+          .id('local-backup-password-cancel').layoutWeight(1).constraintSize({ minHeight: 48 })
+          .labelStyle({ maxLines: 4 }).backgroundColor(Color.Transparent).fontColor($r('sys.color.font_emphasize'))
+          .onClick(() => { this.cancel(); this.resetInput(); if (this.submit === undefined) { this.close(); } })
+        Button($r('app.string.setting_backup_confirm'))
+          .id('local-backup-password-submit').layoutWeight(1).constraintSize({ minHeight: 48 })
+          .labelStyle({ maxLines: 4 }).enabled(!this.busy).onClick(() => this.submitPassword())
+      }
+      .width('100%').flexShrink(0)
+    }
+    .width('100%').constraintSize({ maxHeight: this.contentLimit })
   }
 
   build() {

@@ -6,12 +6,12 @@ import { PageScaffold } from '../components/PageScaffold';
 import { SettingItem } from '../components/SettingItem';
 import { SubItemDivider } from '../components/SubItemDivider';
 import { TokenStore, TokenConfig, BleTokenClient, getDeviceDisplayName, BluetoothPermissionResult, WearEngineClient } from 'common';
-import { TokenIcon } from 'uikit';
+import { SettingRowText } from '../components/SettingRowText';
 import { showSnackBar, SnackBarNotifyType } from 'common';
 import { AppWindowInfo, CommonConstants } from 'common';
 import { AppStorageV2 } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { SETTING_PAGE_INSET } from '../components/SettingStyle';
+import { SETTING_PAGE_INSET, SETTING_ROW_PADDING, SETTING_ROW_DESCRIPTION_HEIGHT } from '../components/SettingStyle';
 
 const TAG = 'BleWatchSyncPage';
 const DOMAIN = 0xFF02;
@@ -342,7 +342,7 @@ export struct BleWatchSyncPage {
       PageScaffold() {
         RelativeContainer() {
           Stack() {
-            List({ space: 10, scroller: this.scroller }) {
+            List({ space: 16, scroller: this.scroller }) {
               // 顶部避让
               ListItem()
                 .height(CommonConstants.AVOID_TOP_BASE_HEIGHT)
@@ -370,7 +370,7 @@ export struct BleWatchSyncPage {
                         this.refreshScan();
                       })
                   }
-                  .padding(10)
+                  .padding(SETTING_ROW_PADDING)
 
                   SubItemDivider()
 
@@ -383,7 +383,7 @@ export struct BleWatchSyncPage {
                         .fontColor($r('sys.color.font_secondary'))
                         .layoutWeight(1)
                     }
-                    .padding(10)
+                    .padding(SETTING_ROW_PADDING)
                   }
                   // 已连接但未完成配对: 提示等待配对确认; 配对失败时点击可重试
                   if (this.has_connected_device && !this.bonded) {
@@ -395,7 +395,7 @@ export struct BleWatchSyncPage {
                         .fontColor(this.pairFailed ? $r('sys.color.font_primary') : $r('sys.color.font_secondary'))
                         .layoutWeight(1)
                     }
-                    .padding(10)
+                    .padding(SETTING_ROW_PADDING)
                     .onClick(() => {
                       if (this.pairFailed) {
                         this.retryPairing();
@@ -435,7 +435,7 @@ export struct BleWatchSyncPage {
                           })
                       }
                     }
-                    .padding(10)
+                    .padding(SETTING_ROW_PADDING)
                     .onClick(() => {
                       this.connectDevice(device);
                     })
@@ -458,29 +458,11 @@ export struct BleWatchSyncPage {
                         .fontSize($r('sys.float.ohos_id_text_size_body2'))
                         .fontColor($r('sys.color.font_secondary'))
                     }
-                    .padding(10)
+                    .padding(SETTING_ROW_PADDING)
                   }
                   ForEach(this.tokens, (token: TokenConfig, index: number) => {
                     Row({ space: 10 }) {
-                      // 令牌图标 + host name, 便于识别
-                      TokenIcon({ issuer: token.TokenIssuer, icon_path: token.TokenIconPath })
-                        .width(32)
-                        .height(32)
-                      Column() {
-                        Text(token.TokenName)
-                          .fontSize($r('sys.float.ohos_id_text_size_body2'))
-                          .fontColor($r('sys.color.font_primary'))
-                          .fontWeight(FontWeight.Medium)
-                          .maxLines(1)
-                          .textOverflow({ overflow: TextOverflow.Ellipsis })
-                        Text(token.TokenIssuer)
-                          .fontSize(12)
-                          .fontColor($r('sys.color.font_secondary'))
-                          .maxLines(1)
-                          .textOverflow({ overflow: TextOverflow.Ellipsis })
-                      }
-                      .layoutWeight(1)
-                      .alignItems(HorizontalAlign.Start)
+                      SettingRowText({ title: token.TokenName, description: token.TokenIssuer }).layoutWeight(1)
                       // 受控选中 + 幂等同步: select 绑定驱动选中态, onChange 按回调值
                       // 幂等设置(双重检查当前状态)——即使 select 重绑触发 onChange 反馈,
                       // 回调值不变则状态不变, 渲染收敛不卡死(翻转语义会无限循环)
@@ -491,8 +473,8 @@ export struct BleWatchSyncPage {
                           this.setTokenSelected(token.TokenUUID, checked);
                         })
                     }
-                    // 加大左右内边距: 图标背景与列表边缘保持间距(对齐手机端列表项 16vp 标准)
-                    .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+                    .padding(SETTING_ROW_PADDING)
+                    .constraintSize({ minHeight: SETTING_ROW_DESCRIPTION_HEIGHT })
                     .onClick(() => {
                       this.toggleToken(token.TokenUUID);
                     })

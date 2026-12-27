@@ -28,6 +28,7 @@ import appPreferenceTest from './AppPreference.test';
 import snackBarTest from './SnackBar.test';
 import base64UtilTest from './Base64Util.test';
 import uiUtilsMiscTest from './UiUtilsMisc.test';
+import settingStyleTest from './SettingStyle.test';
 import tokenImporterRegistryTest from './TokenImporter.test';
 import responsiveLayoutPolicyTest from './ResponsiveLayoutPolicy.test';
 import tokenStoreTest from './TokenStore.test';
@@ -100,6 +101,7 @@ export default function testsuite() {
   snackBarTest();
   base64UtilTest();
   uiUtilsMiscTest();
+  settingStyleTest();
   tokenImporterRegistryTest();
   responsiveLayoutPolicyTest();
   tokenStoreTest();

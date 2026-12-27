@@ -365,12 +365,15 @@ export enum SettingImmersiveStyle {
   REGULAR,
   THICK,
   ULTRA_THICK,
+  // 追加到末尾，保持已保存的五档数值不变。
+  COMPONENT_DEFAULT,
 }
 
 /**
  * 当前支持的材质厚度选项数组
  */
 export const AVAILABLE_IMMERSIVE_STYLES: EnumSelectOption[] = [
+  { label: $r('app.string.setting_immersive_style_default'), value: SettingImmersiveStyle.COMPONENT_DEFAULT },
   { label: $r('app.string.setting_immersive_style_ultra_thin'), value: SettingImmersiveStyle.ULTRA_THIN },
   { label: $r('app.string.setting_immersive_style_thin'), value: SettingImmersiveStyle.THIN },
   { label: $r('app.string.setting_immersive_style_regular'), value: SettingImmersiveStyle.REGULAR },
@@ -440,8 +443,8 @@ export class TokenPreference {
 export class MaterialPreference {
   /** 默认开启，仅在系统支持的区域应用 */
   @Trace app_appearance_immersive_enable: boolean = true;
-  /** 沉浸材质厚度偏好（SettingImmersiveStyle 五档） */
-  @Trace app_appearance_immersive_style: number = SettingImmersiveStyle.THICK;
+  /** 按组件默认，或全局指定五档厚度之一。 */
+  @Trace app_appearance_immersive_style: number = SettingImmersiveStyle.COMPONENT_DEFAULT;
   @Trace app_appearance_immersive_interactive: boolean = true;
   @Trace app_appearance_immersive_light_effect: boolean = true;
   @Trace app_appearance_material_shadow: boolean = true;
@@ -591,8 +594,6 @@ export class AppPreference {
     [PREF_KEYS.WANT_URI, ''],
     // 沉浸光感开关（默认开启）
     [PREF_KEYS.APPEARANCE_IMMERSIVE_ENABLE, true],
-    // 沉浸材质厚度偏好（默认厚）
-    [PREF_KEYS.APPEARANCE_IMMERSIVE_STYLE, SettingImmersiveStyle.THICK],
     [PREF_KEYS.APPEARANCE_IMMERSIVE_INTERACTIVE, true],
     [PREF_KEYS.APPEARANCE_IMMERSIVE_LIGHT_EFFECT, true],
     [PREF_KEYS.APPEARANCE_MATERIAL_SHADOW, true],
@@ -601,6 +602,7 @@ export class AppPreference {
 
   ]);
   private static appearance_default: Map<string, SettingValue> = new Map<string, SettingValue>([
+    [PREF_KEYS.APPEARANCE_IMMERSIVE_STYLE, SettingImmersiveStyle.COMPONENT_DEFAULT],
     // 外观-自定义
     [PREF_KEYS.APPEARANCE_SWAP_HOST_USER_ENABLE, false],
     [PREF_KEYS.APPEARANCE_LOGO_BACKGROUND, false],
@@ -843,6 +845,7 @@ export class AppPreference {
       AppPreference.setPreference(entry[0], entry[1]);
     }
     AppPreference.loadTokenAppearance();
+    AppPreference.loadMaterialAppearance();
   }
 
   public static loadEnabledPacks(): string[] {

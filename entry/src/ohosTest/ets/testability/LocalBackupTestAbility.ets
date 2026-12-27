@@ -28,7 +28,7 @@ export default class LocalBackupTestAbility extends UIAbility {
       cloudDir: 'ohotp-synthetic-no-io', account: new SignedOutTestAccount()
     });
     MaterialPolicy.getInstance().init();
-    setDialogSystemMaterialProvider(() => MaterialTheme.dialogSystemMaterial());
+    setDialogSystemMaterialProvider(MaterialTheme.dialogSystemMaterial);
   }
 
   async onWindowStageCreate(stage: window.WindowStage): Promise<void> {

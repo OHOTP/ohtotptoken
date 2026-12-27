@@ -101,7 +101,6 @@ export struct TokenGroupSidePanel {
         .contentFontColor(Color.Red)
         .onClick(() => this.deleteGroup(group))
     }
-    .systemMaterial(dialogSystemMaterial())
   }
 
   @LocalBuilder
@@ -194,7 +193,9 @@ export struct TokenGroupSidePanel {
                   this.onSelect(group.id);
                 }
               })
-              .bindContextMenu(() => this.GroupMenu(group), ResponseType.LongPress)
+              .bindContextMenu(() => this.GroupMenu(group), ResponseType.LongPress, {
+                systemMaterial: MaterialTheme.systemMaterial()
+              })
               if (this.editing) {
                 Button({ type: ButtonType.Circle }) {
                   SymbolGlyph($r('sys.symbol.trash'))

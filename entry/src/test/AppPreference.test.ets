@@ -58,6 +58,7 @@ export default function appPreferenceTest() {
       expect(SettingImmersiveStyle.ULTRA_THIN).assertEqual(0);
       expect(SettingImmersiveStyle.THICK).assertEqual(3);
       expect(SettingImmersiveStyle.ULTRA_THICK).assertEqual(4);
+      expect(SettingImmersiveStyle.COMPONENT_DEFAULT).assertEqual(5);
     });
 
     it('get_preference_returns_defaults_from_cache', 0, () => {
@@ -73,7 +74,7 @@ export default function appPreferenceTest() {
         .assertEqual(SettingColorMode.System);
       expect(AppPreference.getPreference(PREF_KEYS.APPEARANCE_IMMERSIVE_ENABLE) as boolean).assertTrue();
       expect(AppPreference.getPreference(PREF_KEYS.APPEARANCE_IMMERSIVE_STYLE) as number)
-        .assertEqual(SettingImmersiveStyle.THICK);
+        .assertEqual(SettingImmersiveStyle.COMPONENT_DEFAULT);
     });
 
     it('appearance_defaults_match_design_baseline', 0, () => {
@@ -108,7 +109,8 @@ export default function appPreferenceTest() {
       expect(AVAILABLE_BOTTOM_TABS_TYPES.map(o => o.value).join(',')).assertEqual(
         [SettingBottomTabsType.FLATTEN, SettingBottomTabsType.SUSPENSION].join(','));
       expect(AVAILABLE_IMMERSIVE_STYLES.map(o => o.value).join(',')).assertEqual(
-        [SettingImmersiveStyle.ULTRA_THIN, SettingImmersiveStyle.THIN, SettingImmersiveStyle.REGULAR,
+        [SettingImmersiveStyle.COMPONENT_DEFAULT, SettingImmersiveStyle.ULTRA_THIN,
+          SettingImmersiveStyle.THIN, SettingImmersiveStyle.REGULAR,
           SettingImmersiveStyle.THICK, SettingImmersiveStyle.ULTRA_THICK].join(','));
       // 顶部模糊当前只暴露 4 项（DISABLE 不进设置列表）
       expect(AVAILABLE_TOP_EFFECT_TYPES.map(o => o.value).join(',')).assertEqual(

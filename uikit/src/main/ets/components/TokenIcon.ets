@@ -167,6 +167,8 @@ export struct TokenIcon {
             .width(this.effectiveIconSize)
             .fillColor(this.token_preference.app_appearance_logo_dark_filter_color)
             .objectFit(ImageFit.Contain)
+            // Issue #229 问题 2：位图/SVG 图标放大时使用高质量插值，减少锯齿
+            .interpolation(ImageInterpolation.High)
             .borderRadius(this.iconRadius)
             .supportSvg2(true)
         } else {
@@ -174,6 +176,7 @@ export struct TokenIcon {
             .height(this.effectiveIconSize)
             .width(this.effectiveIconSize)
             .objectFit(ImageFit.Contain)
+            .interpolation(ImageInterpolation.High)
             .borderRadius(this.iconRadius)
             .supportSvg2(true)
         }

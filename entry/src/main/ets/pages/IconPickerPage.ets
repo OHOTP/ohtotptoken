@@ -73,7 +73,7 @@ export struct IconPickerPage {
       })
         .width('100%')
         .backgroundColor(MaterialTheme.surfaceBackground($r('sys.color.comp_background_tertiary')))
-        .systemMaterial(MaterialTheme.systemMaterial(true))
+        .systemMaterial(MaterialTheme.systemMaterial('control'))
         .onChange((value: string) => {
           this.pickerViewState.search(value);
         })
@@ -93,7 +93,7 @@ export struct IconPickerPage {
       TabSegmentButtonV2({
         items: this.packSegmentItems,
         selectedIndex: this.pickerViewState.packIndex,
-        backgroundSystemMaterial: MaterialTheme.systemMaterial(true),
+        backgroundSystemMaterial: MaterialTheme.systemMaterial('segment'),
         $selectedIndex: (index: number) => {
           this.pickerViewState.selectPack(index);
         }

@@ -95,7 +95,7 @@ function showHdsSnackBar(
     hilog.error(0, TAG, `hds show failed, fallback to toast: ${error}`);
     try {
       uiContext.getPromptAction().showToast({
-        systemMaterial: dialogSystemMaterial(),
+        systemMaterial: dialogSystemMaterial('overlay'),
         message,
         duration: options.duration ?? 2000
       });

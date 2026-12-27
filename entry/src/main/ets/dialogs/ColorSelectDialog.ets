@@ -1,4 +1,5 @@
 import { AppPreference, PREF_KEYS } from 'common';
+import { MaterialTheme } from '../components/MaterialTheme';
 import { colorHex, hexColor, mixRgba, scaleRgba, setRgba } from 'common';
 
 @Preview
@@ -124,6 +125,7 @@ export struct ColorSelectDialog {
         min: 0,
         max: 100,
       })
+        .systemMaterial(MaterialTheme.systemMaterial('control'))
         .onChange((value: number, mode: SliderChangeMode) => {
           this.picked_color = getBlockColor(value);
           this.update_canvas();

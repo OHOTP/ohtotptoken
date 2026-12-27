@@ -151,7 +151,7 @@ export default class EntryAbility extends UIAbility {
     // 初始化材质策略（API 26 沉浸光感能力检测与回退档位判定）
     MaterialPolicy.getInstance().init();
     // 注入弹窗背板材质 provider（Phase 5.5：用户 SOLID 偏好时单独关闭弹窗默认材质）
-    setDialogSystemMaterialProvider(() => MaterialTheme.dialogSystemMaterial());
+    setDialogSystemMaterialProvider(MaterialTheme.dialogSystemMaterial);
 
     //监听前后台变化
     let applicationStateChangeCallback: ApplicationStateChangeCallback = {

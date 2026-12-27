@@ -19,7 +19,8 @@ import { AppWindowInfo } from 'common';
 import { throttle, startBrowsableAbility } from 'common';
 import { showSnackBar, SnackBarNotifyType } from 'common';
 import { TokenStore } from 'common';
-import { SETTING_ROW_MIN_HEIGHT, SETTING_ROW_PADDING, SETTING_ROW_ICON_OFFSET } from './SettingStyle';
+import { alignedSymbolFontSize, SETTING_ROW_DESCRIPTION_HEIGHT, SETTING_ROW_PADDING } from './SettingStyle';
+import { SettingRowText } from './SettingRowText';
 
 /** lazy import 的 reader 模块形状（显式接口，避免动态 import 落入 any/unknown）。 */
 interface ZipReaderModule {
@@ -328,45 +329,21 @@ export struct SubItemIconManager {
   build() {
     Column() {
       Row() {
-        Column() {
-          Row({ space: 10 }) {
-            SymbolGlyph($r('sys.symbol.plus_square_on_square'))
-              .fontSize(20)
-              .fontWeight(FontWeight.Medium)
-              .fontColor([$r('app.color.str_main')])
+        SettingRowText({
+          title: $r('app.string.setting_icon_pack'), description: $r('app.string.setting_icon_pack_desc')
+        }).layoutWeight(1)
 
-            Text($r('app.string.setting_icon_pack'))
-              .fontSize($r('sys.float.ohos_id_text_size_body1'))
-              .fontColor($r('sys.color.ohos_id_color_text_primary'))
-              .fontWeight(FontWeight.Regular)
-              .textAlign(TextAlign.Start)
-          }
-
-          Text($r('app.string.setting_icon_pack_desc'))
-            .width('100%')
-            .padding({ left: SETTING_ROW_ICON_OFFSET })
-            .textAlign(TextAlign.Start)
-            .fontSize($r('sys.float.ohos_id_text_size_body2'))
-            .fontColor($r('sys.color.ohos_id_color_text_secondary'))
-            .fontWeight(FontWeight.Regular)
-            .fontFamily('HarmonyHeiTi')
-            .lineHeight(19)
-        }
-        .layoutWeight(2)
-        .alignItems(HorizontalAlign.Start)
-
-        Row({ space: 10 }) {
-          Blank()
+        Row({ space: 4 }) {
           Text($r('app.string.setting_icon_pack_preview', TokenIconPacks.aegis_icon_packs.length))
+            .fontSize($r('sys.float.ohos_id_text_size_body2'))
+            .fontColor($r('sys.color.font_secondary'))
           SymbolGlyph($r('sys.symbol.chevron_right'))
             .fontColor([$r('sys.color.font_tertiary')])
-            .fontSize(24)
-            .height(48)
+            .fontSize(alignedSymbolFontSize(this.getUIContext(), 12))
             .align(Alignment.Center)
             .rotate(this.collapsed ? { angle: 0 } : { angle: 90 })
-            .translate(this.collapsed ? {} : { x: -3 })
         }
-        .layoutWeight(1)
+        .constraintSize({ maxWidth: '45%' })
 
       }
       .justifyContent(FlexAlign.SpaceBetween)
@@ -428,7 +405,7 @@ export struct SubItemIconManager {
                 Row() {
                   if (this.isEditing && this.isDraftEnabled(item.id)) {
                     SymbolGlyph($r('sys.symbol.line_3_horizontal'))
-                      .fontSize(18)
+                      .fontSize(alignedSymbolFontSize(this.getUIContext(), 18))
                       .fontColor([$r('sys.color.ohos_id_color_text_secondary')])
                       .margin({ right: 4 })
                   }
@@ -472,7 +449,7 @@ export struct SubItemIconManager {
                   if (!this.isEditing && item.aegisPack) {
                     Row() {
                       SymbolGlyph($r('sys.symbol.trash'))
-                        .fontSize(20)
+                        .fontSize(alignedSymbolFontSize(this.getUIContext(), 20))
                         .fontWeight(FontWeight.Medium)
                         .fontColor([$r('app.color.str_main')])
                     }
@@ -603,7 +580,7 @@ export struct SubItemIconManager {
           if (AppPreference.getPreference(PREF_KEYS.APPEARANCE_HUAWEI_CLOUD_SYNC_ENABLE) as boolean) {
             Row() {
               SymbolGlyph($r('sys.symbol.info_circle'))
-                .fontSize(16)
+                .fontSize(alignedSymbolFontSize(this.getUIContext(), 16))
                 .fontColor([$r('sys.color.ohos_id_color_text_secondary')])
                 .margin({ right: 6 })
               Text($r('app.string.icon_pack_cloud_backup_hint'))
@@ -622,7 +599,7 @@ export struct SubItemIconManager {
     }
     .width('100%')
     .padding(SETTING_ROW_PADDING)
-    .constraintSize({ minHeight: SETTING_ROW_MIN_HEIGHT })
+    .constraintSize({ minHeight: SETTING_ROW_DESCRIPTION_HEIGHT })
     .justifyContent(FlexAlign.Center)
   }
 }

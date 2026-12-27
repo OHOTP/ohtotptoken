@@ -5,6 +5,8 @@ import { hdsMaterial, HdsNavigationIconItemStyle, HdsNavigationTitleBarStyle } f
 import { MaterialPolicy } from '../utils/MaterialPolicy';
 
 /** 只提供材质实参，不包装组件；调用方必须处于官方允许的生效区域。 */
+type MaterialSurface = 'control' | 'segment' | 'overlay' | 'dialog';
+
 export class MaterialTheme {
   private static materialPref(): MaterialPreference {
     return AppStorageV2.connect(MaterialPreference, () => new MaterialPreference())!;
@@ -28,15 +30,16 @@ export class MaterialTheme {
   }
 
   /** API 23–25 返回 undefined；API 26 关闭必须用 empty，而非恢复默认的 undefined。 */
-  static systemMaterial(interactive: boolean = false): SystemUiMaterial | undefined {
+  static systemMaterial(surface: MaterialSurface = 'overlay'): SystemUiMaterial | undefined {
     if (!MaterialTheme.supportsNativeMaterial()) {
       return undefined;
     }
     if (!MaterialTheme.isImmersiveEffective()) {
       return uiMaterial.Material.empty;
     }
+    const interactive = surface === 'control' || surface === 'segment';
     return new uiMaterial.ImmersiveMaterial({
-      style: MaterialTheme.preferredStyle(),
+      style: MaterialTheme.preferredStyle(surface),
       interactive: interactive && MaterialTheme.materialPref().app_appearance_immersive_interactive,
       lightEffect: MaterialTheme.materialPref().app_appearance_immersive_light_effect ?
         (interactive ? { color: MaterialTheme.materialPref().app_appearance_light_color } : undefined) : null,
@@ -47,8 +50,19 @@ export class MaterialTheme {
     });
   }
 
-  private static preferredStyle(): uiMaterial.ImmersiveStyle {
+  private static preferredStyle(surface: MaterialSurface): uiMaterial.ImmersiveStyle {
     switch (MaterialTheme.materialPref().app_appearance_immersive_style) {
+      case SettingImmersiveStyle.COMPONENT_DEFAULT:
+        switch (surface) {
+          case 'control':
+            return uiMaterial.ImmersiveStyle.ULTRA_THIN;
+          case 'segment':
+            return uiMaterial.ImmersiveStyle.THIN;
+          case 'dialog':
+            return uiMaterial.ImmersiveStyle.ULTRA_THICK;
+          default:
+            return uiMaterial.ImmersiveStyle.THICK;
+        }
       case SettingImmersiveStyle.ULTRA_THIN:
         return uiMaterial.ImmersiveStyle.ULTRA_THIN;
       case SettingImmersiveStyle.THIN:
@@ -103,7 +117,7 @@ export class MaterialTheme {
     return MaterialPolicy.getInstance().getHdsAdaptiveMaterialLevel();
   }
 
-  static dialogSystemMaterial(): SystemUiMaterial | undefined {
-    return MaterialTheme.systemMaterial();
+  static dialogSystemMaterial(surface: 'dialog' | 'overlay' = 'dialog'): SystemUiMaterial | undefined {
+    return MaterialTheme.systemMaterial(surface);
   }
 }

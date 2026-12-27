@@ -20,7 +20,8 @@ export struct SettingItem {
             top: SETTING_TITLE_INSET_VERTICAL,
             bottom: SETTING_TITLE_INSET_VERTICAL
           })
-          .fontSize(14)
+          .fontSize($r('sys.float.ohos_id_text_size_body2'))
+          .constraintSize({ minHeight: 40 })
           .fontColor($r('sys.color.font_secondary'))
           .width('100%')
           .textAlign(TextAlign.Start)

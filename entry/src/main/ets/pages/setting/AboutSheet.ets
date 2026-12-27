@@ -31,7 +31,7 @@ struct AboutInfoRow {
         .fontSize($r('sys.float.ohos_id_text_size_body1'))
         .fontColor($r('sys.color.ohos_id_color_text_primary'))
       Text(this.value)
-        .fontSize($r('sys.float.ohos_id_text_size_body1'))
+        .fontSize($r('sys.float.ohos_id_text_size_body2'))
         .fontColor($r('sys.color.ohos_id_color_text_secondary'))
         .textAlign(TextAlign.End)
         .layoutWeight(1)
@@ -42,12 +42,6 @@ struct AboutInfoRow {
     .constraintSize({ minHeight: SETTING_ROW_MIN_HEIGHT })
   }
 }
-
-/**
- * 软件信息行的左右缩进：与行内文字留白一致（16/16），
- * 即分隔线两端与文字两端对齐，不做图标对齐的左侧加大缩进。
- */
-const INFO_ROW_DIVIDER_INSET: number = 16;
 
 @Preview
 @ComponentV2
@@ -124,7 +118,7 @@ export struct AboutSheet {
   build() {
     Column() {
       HdsNavigation() {
-        List({ scroller: this.sheetScroller, space: 10 }) {
+        List({ scroller: this.sheetScroller, space: 16 }) {
           // 顶部品牌区：应用图标 + 名称 + 版本号（版本号保留 DEBUG 模式彩蛋）
           ListItem() {
             Column({ space: 8 }) {
@@ -156,9 +150,9 @@ export struct AboutSheet {
           ListItem() {
             SettingItem({ title: $r('app.string.about_software_info') }) {
               AboutInfoRow({ label: $r('app.string.about_bundle_name'), value: this.bundleName })
-              SubItemDivider({ insetLeft: INFO_ROW_DIVIDER_INSET, insetRight: INFO_ROW_DIVIDER_INSET })
+              SubItemDivider()
               AboutInfoRow({ label: $r('app.string.about_version_code'), value: this.versionCodeText })
-              SubItemDivider({ insetLeft: INFO_ROW_DIVIDER_INSET, insetRight: INFO_ROW_DIVIDER_INSET })
+              SubItemDivider()
               AboutInfoRow({ label: $r('app.string.about_contact_email'), value: this.contactEmail })
             }
           }
@@ -168,7 +162,7 @@ export struct AboutSheet {
           ListItem() {
             SettingItem({ title: $r('app.string.about_opensource_project') }) {
               SubItemButton({
-                icon: $r('app.media.github_logo'),
+                navigation: true,
                 text: $r('app.string.about_repo'),
                 description: $r('app.string.about_repo_desc')
               })
@@ -176,10 +170,10 @@ export struct AboutSheet {
                   startBrowsableAbility(this.appCtx, EXTERNAL_URLS.REPO_HOME);
                 }, 1000))
 
-              SubItemDivider({ insetLeft: 46 })
+              SubItemDivider()
 
               SubItemButton({
-                symbol: $r('sys.symbol.doc_plaintext'),
+                navigation: true,
                 text: $r('app.string.about_license'),
                 description: $r('app.string.about_license_desc')
               })
@@ -187,11 +181,10 @@ export struct AboutSheet {
                   startBrowsableAbility(this.appCtx, EXTERNAL_URLS.REPO_LICENSE);
                 }, 1000))
 
-              SubItemDivider({ insetLeft: 46 })
+              SubItemDivider()
 
               // 贡献者名单完整展示，不设行数上限
               SubItemButton({
-                symbol: $r('sys.symbol.person_crop_circle_fill_1'),
                 text: $r('app.string.about_contributors'),
                 description: this.contributors,
                 descriptionMaxLines: 0
@@ -208,7 +201,7 @@ export struct AboutSheet {
             SettingItem({ title: $r('app.string.setting_opensource_leg') }) {
               ForEach(this.ossEntries, (entry: OssEntry, index: number) => {
                 SubItemButton({
-                  symbol: $r('sys.symbol.link'),
+                  navigation: true,
                   text: entry.name,
                   description: entry.repoPath
                 })
@@ -216,7 +209,7 @@ export struct AboutSheet {
                     startBrowsableAbility(this.appCtx, entry.url);
                   }, 1000))
                 if (index < this.ossEntries.length - 1) {
-                  SubItemDivider({ insetLeft: 46 })
+                  SubItemDivider()
                 }
               }, (entry: OssEntry) => entry.repoPath)
             }

@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { downloadPinnedHar } from './lib/download-pinned-har.mjs';
 
 // 只下载锁文件中的生产 HAR 并提取 JS 核心，不执行安装脚本，不修改 oh_modules。
 const lock = JSON.parse(await readFile(new URL('../entry/oh-package-lock.json5', import.meta.url), 'utf8'));
@@ -12,14 +13,7 @@ if (entry?.name !== '@ohos/jszip' || entry.version !== '1.0.1' ||
   !entry.integrity?.startsWith('sha512-')) throw new Error('Pinned JSZip lock entry changed; review dependency preparation.');
 const githubEnv = process.argv.includes('--github-env');
 if (githubEnv && !process.env.GITHUB_ENV) throw new Error('--github-env requires the GitHub Actions environment file.');
-let response;
-try {
-  response = await fetch(entry.resolved, { signal: AbortSignal.timeout(60000) });
-} catch (_) {
-  throw new Error('Pinned JSZip HAR download failed.');
-}
-if (!response.ok || new URL(response.url).protocol !== 'https:') throw new Error('Pinned JSZip HAR download failed.');
-const archive = Buffer.from(await response.arrayBuffer());
+const archive = await downloadPinnedHar(entry.resolved);
 const expected = Buffer.from(entry.integrity.substring(7), 'base64');
 const actual = createHash('sha512').update(archive).digest();
 if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) throw new Error('Pinned JSZip HAR integrity mismatch.');
