@@ -649,9 +649,16 @@ export struct TokenItem {
     })
   }
 
+  /** 仅线性进度条（条形倒计时）模式下展开区内容水平居中；环形/其他模式保持左对齐。 */
+  private isExpandedCodeCentered(): boolean {
+    return this.Config.TokenType !== otpType.HOTP &&
+      this.Config.TokenType !== otpType.NFC_external &&
+      this.token_preference.app_appearance_token_progress_type === SettingTokenProgressType.LINEAR;
+  }
+
   /**
    * 安全隐藏模式的展开区：整卡向下增高，验证码与倒计时占满新增的一行。
-   * 与 TokenCodeBuilder 共用 OTP 展示组件，但左对齐、宽度铺满。
+   * 条形倒计时时水平居中；环形倒计时时保持左对齐。
    */
   @Builder
   ExpandedCodeRow() {
@@ -660,14 +667,18 @@ export struct TokenItem {
         if (this.Config.TokenType == otpType.HOTP) {
           // HOTP 保持现状：当前码在上，计数器与下一个码在下，不参与「当前 → 下一个」布局。
           Row() {
-            this.CurrentTokenCode()
+            Row() {
+              this.CurrentTokenCode()
+            }
+              .gesture(
+                LongPressGesture()
+                  .onAction(() => {
+                    copyText(this.TokenNumber, `token ${this.TokenNumber} `+ this.getUIContext().getHostContext()?.resourceManager.getStringSync($r('app.string.token_copied').id));
+                  })
+              )
           }
-            .gesture(
-              LongPressGesture()
-                .onAction(() => {
-                  copyText(this.TokenNumber, `token ${this.TokenNumber} `+ this.getUIContext().getHostContext()?.resourceManager.getStringSync($r('app.string.token_copied').id));
-                })
-            )
+          .width('100%')
+          .justifyContent(this.isExpandedCodeCentered() ? FlexAlign.Center : FlexAlign.Start)
           Row() {
             Text(this.TokenCounter + (this.token_preference.app_appearance_show_next_token_enable ? ":" : ""))
               .textAlign(TextAlign.Start)
@@ -679,6 +690,8 @@ export struct TokenItem {
               this.NextTokenCode()
             }
           }
+          .width('100%')
+          .justifyContent(this.isExpandedCodeCentered() ? FlexAlign.Center : FlexAlign.Start)
         } else {
           Row({ space: 8 }) {
             Row() {
@@ -696,6 +709,8 @@ export struct TokenItem {
               this.InlineNextTokenCode()
             }
           }
+          .width('100%')
+          .justifyContent(this.isExpandedCodeCentered() ? FlexAlign.Center : FlexAlign.Start)
           .alignItems(VerticalAlign.Center)
         }
         if (this.Config.TokenType !== otpType.HOTP && this.Config.TokenType !== otpType.NFC_external &&
@@ -710,7 +725,7 @@ export struct TokenItem {
         }
       }
       .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
+      .alignItems(this.isExpandedCodeCentered() ? HorizontalAlign.Center : HorizontalAlign.Start)
       .opacity(this.tokenCodeOpacity)
       .translate({ y: this.tokenCodeOffsetY })
 
