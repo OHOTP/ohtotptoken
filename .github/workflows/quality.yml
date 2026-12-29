@@ -61,13 +61,15 @@ jobs:
 
   localunit:
     name: ArkTS unit tests (LocalUnit)
-    # macOS ARM runner: LocalUnit executes tests inside the SDK Previewer
+    # Windows runner: LocalUnit executes tests inside the SDK Previewer
     # runtime, which only ships in the Windows/macOS command-line-tools
     # packages - on Linux, hvigorw test hangs after compiling (verified in
-    # run 33878317600). macOS is preferred over Windows here: the mac-arm64
-    # runner has 3 vCPUs and APFS, so restoring the ~5 GB SDK cache from
-    # actions/cache takes ~1-2 min instead of ~4 min on 2-vCPU Windows+NTFS.
-    runs-on: macos-latest
+    # run 33878317600). Windows is used over macOS because macOS hosted
+    # runners have been capacity constrained since 2026-11: queued jobs hit
+    # the scheduler's ~15-minute job-acquisition timeout and get cancelled
+    # with zero logs (hit repeatedly in Dec 2026). Windows setup is slower
+    # (~4 min cache restore on 2-vCPU NTFS) but runner capacity is reliable.
+    runs-on: windows-latest
     timeout-minutes: 30
 
     steps:
@@ -81,6 +83,13 @@ jobs:
         with:
           node-version: '22'
 
+      # setup-ohos extracts the SDK with `unzip -q`, but the windows-latest
+      # image no longer ships unzip in its Git Bash environment (it did in
+      # Sep 2026; removed by an image refresh). Chocolatey is preinstalled.
+      - name: Install unzip
+        run: choco install unzip -y --no-progress
+        shell: bash
+
       - name: Setup HarmonyOS CLI tools
         uses: ErBWs/setup-ohos@v2
         with:
@@ -90,13 +99,13 @@ jobs:
           cache: true
 
       - name: Install project dependencies
-        run: ohpm install --all --rt 5 --ri 5000
+        run: ohpm.bat install --all --rt 5 --ri 5000
         shell: bash
 
       # hvigorw test exits 0 even when assertions fail, so the gate is
       # enforced by parsing the result file produced by GenerateUnitTestResult.
       - name: Run LocalUnit tests
-        run: hvigorw test -p module=entry@default --no-daemon
+        run: hvigorw.bat test -p module=entry@default --no-daemon
         shell: bash
 
       - name: Check test results
@@ -130,10 +139,12 @@ jobs:
     name: Build HAP (all modules)
     # LocalUnit only compiles entry for test purposes; the wearable HAP and
     # the release build path (obfuscation, resource packaging) are otherwise
-    # never verified before main. Runs on the same macOS image as localunit
+    # never verified before main. Runs on the same Windows image as localunit
     # so both jobs share one setup-ohos SDK cache (actions/cache is keyed
-    # per runner OS); the macOS runner needs no extra system packages.
-    runs-on: macos-latest
+    # per runner OS); the Windows runner needs no extra system packages.
+    # Windows (not ubuntu) per the macOS capacity note on the localunit job;
+    # ubuntu would also work for plain assembleHap but would fork the cache.
+    runs-on: windows-latest
     timeout-minutes: 40
 
     steps:
@@ -141,6 +152,13 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: true
+
+      # setup-ohos extracts the SDK with `unzip -q`, but the windows-latest
+      # image no longer ships unzip in its Git Bash environment (it did in
+      # Sep 2026; removed by an image refresh). Chocolatey is preinstalled.
+      - name: Install unzip
+        run: choco install unzip -y --no-progress
+        shell: bash
 
       - name: Setup HarmonyOS CLI tools
         uses: ErBWs/setup-ohos@v2
@@ -150,14 +168,14 @@ jobs:
           cache: true
 
       - name: Install project dependencies
-        run: ohpm install --all --rt 5 --ri 5000
+        run: ohpm.bat install --all --rt 5 --ri 5000
         shell: bash
 
       # Same release-mode unsigned path as the shipping build.yaml, so a
       # PR that only breaks release packaging (not debug/LocalUnit) is
       # still caught before merge.
       - name: Build HAPs (default product, release, unsigned)
-        run: hvigorw assembleHap -p buildMode=release --config properties.ignoreSignHap=true --no-daemon
+        run: hvigorw.bat assembleHap -p buildMode=release --config properties.ignoreSignHap=true --no-daemon
         shell: bash
 
       - name: Verify build artifacts
