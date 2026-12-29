@@ -83,6 +83,13 @@ jobs:
         with:
           node-version: '22'
 
+      # setup-ohos extracts the SDK with `unzip -q`, but the windows-latest
+      # image no longer ships unzip in its Git Bash environment (it did in
+      # Sep 2026; removed by an image refresh). Chocolatey is preinstalled.
+      - name: Install unzip
+        run: choco install unzip -y --no-progress
+        shell: bash
+
       - name: Setup HarmonyOS CLI tools
         uses: ErBWs/setup-ohos@v2
         with:
@@ -145,6 +152,13 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: true
+
+      # setup-ohos extracts the SDK with `unzip -q`, but the windows-latest
+      # image no longer ships unzip in its Git Bash environment (it did in
+      # Sep 2026; removed by an image refresh). Chocolatey is preinstalled.
+      - name: Install unzip
+        run: choco install unzip -y --no-progress
+        shell: bash
 
       - name: Setup HarmonyOS CLI tools
         uses: ErBWs/setup-ohos@v2
